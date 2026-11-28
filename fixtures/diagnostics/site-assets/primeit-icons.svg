@@ -1,0 +1,52 @@
+<svg display="none" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="26" height="26" viewBox="0 0 26 26">
+
+  <symbol id="shape-plus" viewBox="0 0 26 26">
+    <path fill="#ffffff" d="M14 25h-2V1h2V25z"/>
+    <path fill="#ffffff" d="M25 12v2H1v-2H25z"/>
+  </symbol>
+
+  <symbol id="shape-arrow" viewBox="0 0 41 23">
+    <path fill="#ffffff" d="M19.3 18.2L1.7 0.3 0.1 1.9l20.4 20.8L40.9 1.9l-1.7-1.7L21.7 18.2 20 18.7 19.3 18.2z"/>
+  </symbol>
+
+  <symbol id="shape-arrow-left" viewBox="0 0 23 41">
+    <path fill="#ffffff" d="M-445.2 279.2l17.9-17.6 -1.6-1.6 -20.8 20.4 20.8 20.4 1.7-1.7 -18-17.5 -0.5-1.7L-445.2 279.2z"/>
+  </symbol>
+
+  <symbol id="shape-arrow-footer" viewBox="0 0 90 88">
+    <path fill="#ffffff" d="M87.2 41.5L45.7 0l-2.5 2.7 39.8 39.8H0.2v3h82.7L43.2 85.4l2.5 2.6 41.5-41.5 2.5-2.5L87.2 41.5z"/>
+  </symbol>
+
+  <symbol id="shape-marker" viewBox="0 0 11 17">
+    <path d="M8.3 10.9c-2.3 3.2-2.6 5.9-2.6 5.9 -0.1 0.2-0.3 0.2-0.3 0 0 0-0.4-2.7-2.7-5.9C0.8 8.4 0 7.4 0 5.3 0 2.4 2.4 0 5.5 0c3 0 5.5 2.4 5.5 5.3C11 7.4 9.4 9.4 8.3 10.9zM7.6 5.4c0-1.1-0.9-2-2.1-2 -1.1 0-2.1 0.9-2.1 2 0 1.1 0.9 2.1 2.1 2.1C6.7 7.5 7.6 6.6 7.6 5.4z"/>
+  </symbol>
+
+  <symbol id="shape-info" viewBox="0 0 16 16">
+    <path  d="M8 0C3.6 0 0 3.6 0 8c0 4.4 3.6 8 8 8 4.4 0 8-3.6 8-8C16 3.6 12.4 0 8 0zM8 3.6c0.2-0.2 0.4-0.3 0.6-0.3 0.2 0 0.4 0.1 0.5 0.2 0.1 0.1 0.2 0.3 0.2 0.5 0 0.3-0.1 0.5-0.3 0.7C8.9 5 8.7 5.1 8.4 5.1 8.2 5.1 8.1 5 7.9 4.8 7.8 4.7 7.7 4.5 7.7 4.3 7.7 4 7.8 3.8 8 3.6zM9.3 11.1c-0.7 0.6-1.1 1-1.4 1.2 -0.3 0.2-0.6 0.3-0.8 0.3 -0.2 0-0.4-0.1-0.6-0.2 -0.1-0.1-0.2-0.3-0.2-0.6 0-0.6 0.3-2 1.1-4.4 0 0 0-0.1 0-0.1 0 0-0.1 0-0.1 0.1C7.2 7.4 7 7.6 6.5 8.1c-0.1 0.1-0.2 0.1-0.3 0L5.9 7.9c0 0-0.1-0.1-0.1-0.2 0-0.1 0-0.1 0.1-0.2C6.4 7 6.8 6.6 7.2 6.4 7.7 6.2 8 6 8.3 6c0.2 0 0.4 0.1 0.5 0.1C8.9 6.3 9 6.4 9 6.6 9 6.7 9 7 8.5 8.4c-0.6 2-0.7 2.7-0.7 2.9 0.1-0.1 0.4-0.3 0.9-0.8 0.1-0.1 0.2-0.1 0.3 0l0.3 0.3c0 0 0.1 0.1 0.1 0.2C9.4 11 9.4 11.1 9.3 11.1z"/>
+  </symbol>
+
+  <symbol id="shape-play" viewBox="0 0 21 31">
+    <path d="M1 1l19.011 14.5L1 30V1z"/>
+  </symbol>
+
+  <symbol id="shape-tags" viewBox="0 0 27 15">
+    <path fill-rule="evenodd" clip-rule="evenodd" fill="#a3aab5" d="M20.5 0.8h-14C2.9 0.8 0 3.7 0 7.2c0 3.6 2.9 6.5 6.5 6.5h14c3.6 0 6.5-2.9 6.5-6.5C27 3.7 24.1 0.8 20.5 0.8zM6.5 9.7C5.1 9.7 4 8.6 4 7.2c0-1.4 1.1-2.5 2.5-2.5C7.9 4.8 9 5.9 9 7.2 9 8.6 7.9 9.7 6.5 9.7z"/>
+  </symbol>
+
+  <symbol id="shape-checked" viewBox="0 0 7 5">
+    <path fill-rule="evenodd" clip-rule="evenodd" fill="none" stroke="#54e50d" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10" d="M0.5 2.5l2 2 4-4"/>
+  </symbol>
+
+  <symbol id="shape-arrow-filter" viewBox="0 0 11 18">
+    <path fill="#ffffff" d="M5 10.2l5.6 5.7 -1.6 1.7L0.5 9l8.4-8.5 1.6 1.7L5 7.8 4.4 9.5 5 10.2z"/>
+  </symbol>
+
+    <symbol id="shape-close" viewBox="0 0 23 24">
+      <polygon fill="#ffffff" points="22.9 1.9 21.3 0.2 11.7 10.1 11.5 10.3 10.3 9.1 1.7 0.2 0.1 1.9 9.9 12 0.1 22.1 1.7 23.8 10.3 14.9 11.5 13.7 11.7 13.9 21.3 23.8 22.9 22.1 13.1 12 "/>
+  </symbol>
+
+<symbol id="shape-clock" viewBox="0 0 24 24">
+  <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25ZM12.75 6a.75.75 0 0 0-1.5 0v6c0 .414.336.75.75.75h4.5a.75.75 0 0 0 0-1.5h-3.75V6Z"/>
+</symbol>
+
+</svg>

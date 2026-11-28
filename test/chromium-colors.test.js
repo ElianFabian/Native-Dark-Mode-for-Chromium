@@ -36,3 +36,9 @@ test('Lab inversion carries chroma through the conversion and clips to sRGB', ()
   assert.deepEqual(transform([0, 0, 255, 0.75], 'foreground'), [220, 152, 255, 0.75]);
   assert.deepEqual(transform([255, 255, 0, 1], 'background'), [45, 36, 0, 1]);
 });
+
+test('serialized OKLab near-white survives matrix drift without admitting saturated out-of-gamut colors', () => {
+  const convert = globalThis.nativeDarkModeAuthoredOklab;
+  assert.deepEqual(convert(.999994, .0000455678, .0000200868, .85), gray(255, .85));
+  assert.equal(convert(.75, .3, .1, 1), null);
+});

@@ -94,6 +94,8 @@
   "ruleCount": "{shown} règles sur {total} affichées.",
   "ruleSaved": "Règle enregistrée.",
   "excludeSubdomain": "Exclure ce sous-domaine",
+  "excludePath": "Exclure ce chemin",
+  "excludePathHelp": "Enregistre une exclusion pour ce chemin. L’option « Inclure les sous-chemins » détermine si elle s’applique aussi aux sous-chemins.",
   "sortRules": "Trier les règles",
   "alphabetical": "Alphabétique",
   "groupDomains": "Grouper par domaine",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "Export prêt : {rules} règles, {trash} éléments de corbeille et valeurs par défaut. Consultez les téléchargements du navigateur.",
   "importTrashSaved": "Corbeille : {added} ajoutés, {skipped} inchangés.",
   "importDefaultsSaved": "Valeurs par défaut importées.",
-  "errorBackupSection": "Les sections de la sauvegarde sont invalides ou indisponibles."
+  "errorBackupSection": "Les sections de la sauvegarde sont invalides ou indisponibles.",
+  "attenuateIntenseBackgrounds": "Atténuer les fonds vifs",
+  "attenuateIntenseBackgroundsHelp": "S’applique aux grandes surfaces de couleur vive en mode Natif simulé."
 }

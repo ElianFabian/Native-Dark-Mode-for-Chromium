@@ -271,7 +271,7 @@ label:has(> input:is([type=checkbox], [type=radio])) { user-select: none; }
 .note { font-size: .8125rem; color: var(--muted); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8125rem; }
 label { display: block; margin: 10px 0; }
-input[type=text], textarea, select {
+input[type=text], input[type=url], textarea, select {
   box-sizing: border-box;
   width: 100%;
   min-height: 2.75rem;
@@ -643,6 +643,9 @@ summary { cursor: pointer; overflow-wrap: anywhere; }
 #website-preset-help { display: grid; }
 #website-preset-help > span { grid-area: 1 / 1; visibility: hidden; }
 .chromium-separators { margin-block: .5em 0; }
+.rule-paint-toggle { display: flex; align-items: center; gap: .45em; margin-block: .5em 0; }
+.rule-paint-toggle input { flex-shrink: 0; }
+#website-preset:not(:has(input[name="website-preset"][value="chromium"]:checked)) .rule-paint-toggle { display: none; }
 #website-preset:has(input[name="website-preset"][value="native"]:checked) .chromium-separators { display: none; }
 #website-preset:has(input[value="native"]:checked) [data-preset="native"],
 #website-preset:has(input[value="soft"]:checked) [data-preset="soft"],

@@ -2,6 +2,29 @@
   "format": "shared-rendering-expected-variants",
   "version": 1,
   "cases": {
+    "fixed-artwork-hero": [["chromium", "off", null], ["chromium", "maximum", null]],
+    "primeit-job-card": [["chromium", "off", null], ["chromium", "maximum", null]],
+    "primeit-intranet-canvas": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "side-illustration": [
+      ["chromium", "off", null], ["chromium", "maximum", null],
+      ["soft", "off", null], ["soft", "maximum", null],
+      ["contrast", "off", null], ["contrast", "maximum", null]
+    ],
+    "widget-icon-contrast": [
+      ["chromium", "off", null], ["chromium", "maximum", null],
+      ["soft", "off", null], ["soft", "maximum", null],
+      ["contrast", "off", null], ["contrast", "maximum", null]
+    ],
+    "voicechooser-oklab": [["chromium", "off", null], ["chromium", "maximum", null]],
+    "tintype-sticky-header": [["chromium", "off", null], ["chromium", "maximum", null]],
+    "compact-external-glyphs": [
+      ["chromium", "off", null],
+      ["chromium", "maximum", null],
+      ["soft", "off", null],
+      ["soft", "maximum", null],
+      ["contrast", "off", null],
+      ["contrast", "maximum", null]
+    ],
     "embedded-vector-caption": [
       [
         "chromium",

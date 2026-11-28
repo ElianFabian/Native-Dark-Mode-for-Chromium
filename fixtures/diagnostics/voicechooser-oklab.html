@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Voicechooser translucent OKLab surfaces</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --base: lab(100 0 0);
+    --white: oklab(0.999998 -0.00000980496 0.0000234246);
+    --selected: oklab(0.44999 -0.0174445 -0.199222 / 0.08);
+    color: lab(2.75381 0 0);
+    background: var(--base);
+    font: 16px system-ui;
+  }
+  body { margin: 0; background: var(--base); }
+  header { position: sticky; top: 0; padding: 20px; backdrop-filter: blur(24px);
+    background: color-mix(in oklab, var(--white) 80%, transparent); }
+  a { color: inherit; }
+  main { max-width: 640px; margin: auto; padding: 24px; }
+  #view { display:inline-block; padding: 12px; border-radius: 24px; backdrop-filter: blur(8px);
+    background: color-mix(in oklab, var(--white) 50%, transparent); }
+  .frame { padding: 16px; margin-top: 12px; border-radius: 20px; backdrop-filter: blur(24px);
+    background: linear-gradient(145deg, rgba(255,255,255,.9), rgba(240,242,246,.74), rgba(226,223,249,.72)); }
+  #panel { padding: 16px; border-radius: 16px;
+    background: color-mix(in oklab, var(--white) 70%, transparent); }
+  #list { padding: 8px; border-radius: 12px; background: color-mix(in oklab, var(--white) 90%, transparent); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  [role=option] { display: flex; align-items: center; height: 44px; padding: 8px 12px; margin: 4px;
+    border: 1px solid transparent; border-radius: 10px;
+    background: color-mix(in oklab, var(--white) 70%, transparent); }
+  [aria-selected=true] { background: var(--selected); border-color: oklab(0.44999 -0.0174445 -0.199222 / .35); }
+  #art { width: 32px; height: 32px; margin-right: 8px; }
+  #authored-dark { background: oklab(.28 0 0 / .8); color: white; padding: 8px; }
+</style>
+<header id="bar"><nav><a href="#panel" style="color:lab(47.8 0 0.0000119209)">Voice navigation</a></nav></header>
+<main>
+  <a id="view" href="#panel">View API</a>
+  <div class="frame">
+    <div id="panel">
+      <div><div><h3>Immersive voice cloner</h3><input placeholder="Search voices"></div></div>
+      <div id="list">
+        <ul role="listbox" aria-label="Voices">
+          <li><div id="row-one" role="option" aria-selected="true" tabindex="0"><div><span>Voice one</span></div></div></li>
+          <li><div id="row-two" role="option" aria-selected="false" tabindex="0"><img id="art" src="compact-multicolor.svg" alt=""><div><span>Voice two</span></div></div></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <p id="authored-dark">Authored dark fill preservation</p>
+</main>
+</html>

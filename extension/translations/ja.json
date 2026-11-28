@@ -94,6 +94,8 @@
   "ruleCount": "{total}件中{shown}件を表示。",
   "ruleSaved": "ルールを保存しました。",
   "excludeSubdomain": "このサブドメインを除外",
+  "excludePath": "このパスを除外",
+  "excludePathHelp": "このパスの除外を保存します。下位パスにも適用するかどうかは、下位パスを含める設定で決まります。",
   "sortRules": "ルールの並べ替え",
   "alphabetical": "名前順",
   "groupDomains": "ドメインでグループ化",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "エクスポートの準備完了：ルール {rules} 件、ゴミ箱 {trash} 件、ルールの既定値。ブラウザーのダウンロードを確認してください。",
   "importTrashSaved": "ゴミ箱：追加 {added} 件、変更なし {skipped} 件。",
   "importDefaultsSaved": "ルールの既定値をインポートしました。",
-  "errorBackupSection": "バックアップの項目が無効か、利用できません。"
+  "errorBackupSection": "バックアップの項目が無効か、利用できません。",
+  "attenuateIntenseBackgrounds": "鮮やかな背景を暗くする",
+  "attenuateIntenseBackgroundsHelp": "ネイティブ風モードで、広い範囲を占める鮮やかな背景に適用します。"
 }

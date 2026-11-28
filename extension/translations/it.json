@@ -94,6 +94,8 @@
   "ruleCount": "Visualizzate {shown} di {total} regole.",
   "ruleSaved": "Regola salvata.",
   "excludeSubdomain": "Escludi questo sottodominio",
+  "excludePath": "Escludi questo percorso",
+  "excludePathHelp": "Salva un’esclusione per questo percorso. L’opzione «Includi sottopercorsi» determina se si applica anche ai sottopercorsi.",
   "sortRules": "Ordina regole",
   "alphabetical": "Alfabetico",
   "groupDomains": "Raggruppa per dominio",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "Esportazione pronta: {rules} regole, {trash} voci nel cestino e impostazioni predefinite. Controlla i download del browser.",
   "importTrashSaved": "Cestino: {added} aggiunte, {skipped} invariate.",
   "importDefaultsSaved": "Impostazioni predefinite importate.",
-  "errorBackupSection": "Le sezioni del backup non sono valide o non sono disponibili."
+  "errorBackupSection": "Le sezioni del backup non sono valide o non sono disponibili.",
+  "attenuateIntenseBackgrounds": "Attenua gli sfondi vivaci",
+  "attenuateIntenseBackgroundsHelp": "Si applica alle grandi superfici dai colori vivaci in modalità Nativa simulata."
 }

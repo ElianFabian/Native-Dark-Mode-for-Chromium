@@ -26,7 +26,11 @@ In saved rule and Trash rows, give the address its own line above the state and 
 
 The popup opens the matching saved rule or drafts a new one using Rule defaults. Defaults prefill new rules in both views and never change a saved rule on their own. Website and path defaults keep separate domain switches that can be edited together, and path defaults can include or exclude subpaths.
 
+The popup and manager show **Dim intense backgrounds** below the theme choices when Simulated Native is selected. It starts off for rules without a saved choice. Rule defaults can prefill it for new rules. A saved scope keeps its choice when switching themes, and version 4 backups preserve it for rules, Trash and defaults.
+
 The scope identifies a hostname or a path. Subdomains, regional domains, and parent-domain scope broaden matching when the address supports them. [rules.js](../extension/rules.js) owns normalization and precedence. A more specific enabled rule can override a broader rule, and a disabled winning rule excludes the page.
+
+When the current URL inherits an enabled rule from an ancestor path, the popup suggests the current path. Under Path, **Exclude this path** saves a disabled rule for the current host. **Include subpaths** determines whether it covers descendants. More specific saved rules still take precedence. The action checks the current URL and winning rule before writing the exclusion.
 
 **Save settings** keeps the current enabled state. **Enable and save** and **Disable and save** change it. Theme, separator, and supported scope-switch changes on an existing scope save immediately. Editing the URL or choosing another website/path scope remains a draft until a save action. Save settings currently remains available even when there is no pending draft; do not document a dirty-state-only button as implemented. Route rule writes through `RuleManager` so editing, importing, removing, and restoring remain ordered. The popup explains browser-protected pages and disables rule controls there. Each Trash entry supports restoration and confirmed permanent deletion. A single-entry deletion passes only its confirmed Trash ID to the same serialized operation used by Empty trash. Removal, restoration, and destructive import previews follow the confirmation rules in [AGENTS.md](../AGENTS.md).
 

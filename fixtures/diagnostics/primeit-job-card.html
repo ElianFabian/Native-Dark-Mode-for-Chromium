@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Tarjeta de oferta con iconos SVG</title>
+<style>
+  body { margin: 0; padding: 60px; background: #f3f3f3; color: #3c453c; font: 24px/28px sans-serif; }
+  article { position: relative; max-width: 940px; background: #fff; transform: translate3d(0,0,0);
+    transition: transform .22s ease, box-shadow .22s ease; margin-bottom: 70px; }
+  article:hover { transform: translate3d(0,-5px,0); box-shadow: 0 20px 25px rgba(0,0,0,.1); }
+  header { display: flex; align-items: center; cursor: pointer; }
+  header:hover { background-color: #fdfdfd; }
+  .copy { padding: 50px; flex: 1 1 auto; border-right: 1px solid #f3f3f3; }
+  h4 { font: inherit; margin: 0 0 20px; }
+  ul { display: flex; gap: 34px; list-style: none; padding: 0; margin: 0; }
+  li { position: relative; width: 14px; height: 17px; }
+  li svg { fill: #3c453c; position: absolute; left: 0; top: 0; }
+  .marker { width: 11px; height: 17px; }
+  .info { width: 16px; height: 16px; left: -3px; top: 1px; }
+  .arrow { text-align: center; flex: 0 0 100px; height: 23px; }
+  .arrow path { fill: #3c453c; }
+  header:hover .arrow path { fill: #54e50d; }
+  .badge { pointer-events: none; position: absolute; left: 50%; bottom: -31px; width: 62px; height: 62px;
+    border-radius: 50%; background: #54e50d; transform: translateX(-50%) scale3d(0,0,1); transition: transform .22s ease; }
+  article:hover .badge, article:focus-within .badge { transform: translateX(-50%) scale3d(1,1,1); pointer-events: auto; }
+  .badge svg { position: absolute; inset: 20px 12px; width: 38px; height: 21px; transform: rotate(-90deg); }
+  .control > header { cursor: auto; }
+  .control > header:hover { background-color: #088521; }
+</style>
+<article id="job">
+  <header id="job-header">
+    <div class="copy">
+      <h4 id="job-title">Desarrollador Java</h4>
+      <ul>
+        <li><svg class="marker" viewBox="0 0 11 17"><use id="marker" xlink:href="site-assets/primeit-icons.svg#shape-marker"></use></svg></li>
+        <li><svg class="info" viewBox="0 0 16 16"><use id="info" xlink:href="site-assets/primeit-icons.svg#shape-info"></use></svg></li>
+      </ul>
+    </div>
+    <div class="arrow"><svg width="41" height="23" viewBox="0 0 41 23"><path id="arrow" fill="#a3aab5" d="M19.3 18.2L1.7 0.3 0.1 1.9l20.4 20.8L40.9 1.9l-1.7-1.7L21.7 18.2 20 18.7 19.3 18.2z"></path></svg></div>
+  </header>
+  <div style="display:none"><p>Detalles de la oferta.</p></div>
+  <a id="job-badge" class="badge" href="#job" aria-label="Más ofertas"><svg viewBox="0 0 41 23"><path fill="#fff" d="M19.3 18.2L1.7 0.3 0.1 1.9l20.4 20.8L40.9 1.9l-1.7-1.7L21.7 18.2 20 18.7 19.3 18.2z"></path></svg></a>
+</article>
+<article class="control">
+  <header id="control"><div class="copy">Independently styled preview
+    <ul><li><svg class="marker" viewBox="0 0 11 17"><use id="control-icon" href="site-assets/primeit-icons.svg#shape-marker"></use></svg></li></ul>
+  </div></header>
+</article>
+<script>document.documentElement.dataset.fixtureReady = 'yes';</script>
+</html>

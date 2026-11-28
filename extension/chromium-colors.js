@@ -37,6 +37,38 @@
     return value > sigma ? value ** 3 : 3 * sigma ** 2 * (value - 4 / 29);
   }
 
+  function labToLinearSrgb(lightness, a, b) {
+    const fy = (lightness + 16) / 116;
+    const xyz = [fy + a / 500, fy, fy - b / 200]
+      .map((value, index) => xyzComponent(value) * white[index]);
+    return multiply(xyzToRgb, xyz);
+  }
+
+  // Model only in-gamut authored paint. Tiny matrix roundoff at the gamut
+  // boundary is harmless, but clipping saturated ink misstates its contrast.
+  function authoredSrgb(rgb, alpha, tolerance) {
+    if (rgb.some(channel => channel < -tolerance || channel > 1 + tolerance)) return null;
+    return [...rgb.map(channel => Math.round(toSrgb(channel) * 255)), alpha];
+  }
+
+  globalThis.nativeDarkModeAuthoredLab = (lightness, a, b, alpha) =>
+    authoredSrgb(labToLinearSrgb(lightness, a, b), alpha, .00001);
+
+  // Björn Ottosson's Oklab inverse, with the D65 LMS-to-linear-sRGB
+  // transform combined into one matrix: https://bottosson.github.io/posts/oklab/
+  // Blink's serialized near-white color-mix can overshoot linear red by .00030.
+  // Allow that conversion drift while rejecting colors outside the sRGB gamut.
+  globalThis.nativeDarkModeAuthoredOklab = (lightness, a, b, alpha) => {
+    const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+    return authoredSrgb([
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    ], alpha, .00035);
+  };
+
   // Returns null for a color the classifier leaves alone.
   globalThis.nativeDarkModeChromiumColor = ([red, green, blue, alpha], role) => {
     const brightness = Math.floor((299 * Math.round(red) + 587 * Math.round(green) + 114 * Math.round(blue)) / 1000);
@@ -47,10 +79,7 @@
     const lightness = Math.min(110 - clamp(116 * y - 16, 0, 100), 100);
     const a = clamp(500 * (x - y), -128, 128);
     const b = clamp(200 * (y - z), -128, 128);
-    const fy = (lightness + 16) / 116;
-    const invertedXyz = [fy + a / 500, fy, fy - b / 200]
-      .map((value, index) => xyzComponent(value) * white[index]);
-    const rgb = multiply(xyzToRgb, invertedXyz).map(toSrgb);
+    const rgb = labToLinearSrgb(lightness, a, b).map(toSrgb);
     const [r, g, blueChannel] = rgb;
     const floatEpsilon = 2 ** -23;
     // The adapted matrix can introduce tiny channel differences for neutral inputs.

@@ -12,6 +12,14 @@ These public logos and drawings belong to their respective owners. They are reta
 - InfoJobs: original linked wordmark SVG.
 - formacion.cc: original static GIF.
 - Amazon: original public 400x900 PNG sprite; the small carousel arrow uses its 11x15 crop at -105px -7px. The reconstruction retains the nested button/inner/icon/hidden-label structure and `clip-path:circle(0px)` from public CSS. A visible-child negative must not receive a whole-element filter.
+- AliExpress, Anaconda, and Claude Help Center: original compact WebP and SVG control artwork with its source delivery recorded in the shared fixture. The AliExpress wordmark and Apiiro GitHub PNG are retained separately as evidence for pending cases.
+- Voicechanger and VRChat: original Whisper WebP (1920px displayed at 20px), Female WebP (64×68 displayed at 20px), and the VRC+ navigation PNG. The local VRC+ preview permits pixel proof; the public CDN fails that read in Brave.
+- Apiiro: original public hero PNG and clipped sidebar SVG. The fixed-artwork fixture retains the hero stretch and gradient and the reported sidebar mark clip.
+- Anaconda homepage: original public 759x953 hero SVG, loaded as an external background on the generated side layer. The fixture retains the desktop inset and stacking with a reduced text column.
+- PrimeIT: original same-origin SVG sprite. The job card fixture retains the external marker and information symbols and their inherited CSS fill.
+- PrimeIT intranet: original public modal and scrim PNGs. The login fixture uses both as external CSS backgrounds and keeps the scrim at its authored opacity.
+
+The VRChat widget fixture also uses `../vrchat-icons.woff2`, the 54,100 decoded bytes embedded in the public [icon stylesheet](https://hello.vrchat.com/s/vrc-icons-inline.css). SHA-256 `cb7de43b4b176ee4ee21c2a81ad28b3cefe65efab12c52be0f11696cbacd2e36`.
 
 Keep asset identity separate from delivery semantics. The original Indeed backdrop and Junta glyphs are embedded `data:image/svg+xml` backgrounds in the source CSS; the fixture must keep them embedded. Their decoded files are retained as provenance, not substituted as external CSS URLs. The Indeed logo remains inline in its logo-marked anchor, with original `currentColor` inheritance for navigation/preference icons. Replacing these details can create failures absent from the real page. The surrounding layout is reduced and is not a pixel-perfect website archive.
 

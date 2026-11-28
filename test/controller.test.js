@@ -56,6 +56,23 @@ test('a theme the page could not apply is not reported active', async () => {
   assert.deepEqual(await controller.read(7), { enabled: false });
 });
 
+test('intense background attenuation applies only to a Simulated Native rule that opts in', async () => {
+  const {controller, calls} = fixture();
+  const reconcile = (preset, attenuation) => controller.reconcile(7,
+    () => ({enabled:true,preset,attenuateIntenseBackgrounds:attenuation}), false);
+  for (const [preset, setting, expected] of [
+    ['chromium',undefined,undefined], ['chromium',true,true],
+    ['chromium',false,undefined], ['soft',true,undefined]
+  ]) {
+    calls.length = 0;
+    const state = await reconcile(preset, setting);
+    assert.equal(state.attenuateIntenseBackgrounds, expected);
+    const messages = calls.filter(([action]) => action === 'message');
+    assert.equal(messages.length, 2);
+    for (const [, , message] of messages) assert.equal(message.attenuateIntenseBackgrounds, expected);
+  }
+});
+
 test('keeps the outgoing theme until the incoming renderer is ready', async () => {
   const { controller, apply, calls } = fixture();
   await apply(7, true);
@@ -68,11 +85,25 @@ test('keeps the outgoing theme until the incoming renderer is ready', async () =
     'attach', 'command', 'message', 'message', 'command', 'detach',
     'message', 'message', 'message', 'message', 'attach', 'command', 'message'
   ]);
-  assert.deepEqual(calls[2][2], { type: 'apply-website-preset-v4', preset: 'soft', immediate: true });
+  assert.deepEqual(calls[2][2], { type: 'apply-website-preset-v4', preset: 'soft', immediate: true, iconCdnOrigin: null });
   assert.deepEqual(calls.filter(([type]) => type === 'message').map(([, , message]) => message.preset),
     ['soft', 'soft', 'contrast', 'contrast', 'chromium', 'chromium', undefined]);
   assert.ok(calls.filter(([, , message]) => message?.preset === 'chromium')
     .every(([, , message]) => message.type === 'apply-website-preset-v4'));
+});
+
+test('shares the icon CDN grant and its revocation only with the top frame', async () => {
+  const { controller, calls } = fixture();
+  const currentRule = { enabled: true, preset: 'chromium', iconCdnOrigin: 'https://cdn.example.org' };
+  await controller.reconcile(7, () => currentRule, false);
+  delete currentRule.iconCdnOrigin;
+  await controller.reconcile(7, () => currentRule, false);
+  assert.equal(calls[0][2].iconCdnOrigin, 'https://cdn.example.org');
+  assert.deepEqual(calls[0][3], { frameId: 0 });
+  assert.equal(Object.hasOwn(calls[1][2], 'iconCdnOrigin'), false);
+  assert.equal(calls[2][2].iconCdnOrigin, null);
+  assert.deepEqual(calls[2][3], { frameId: 0 });
+  assert.equal(Object.hasOwn(calls[3][2], 'iconCdnOrigin'), false);
 });
 
 test('a failed replacement clears the custom theme and releases the native debugger', async () => {

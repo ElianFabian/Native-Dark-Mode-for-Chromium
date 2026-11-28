@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Voice widget and external navigation glyphs</title>
+<style>
+  @font-face { font-family: public-action-icons; src: url("vrchat-icons.woff2") format("woff2"); }
+  body { background: lab(100 0 0); color: lab(2.75381 0 0); margin: 24px; font: 16px system-ui; }
+  section { padding: 12px; margin-bottom: 8px; }
+  .card-icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px;
+    background: oklab(0.44999 -0.0174445 -0.199222 / 0.1); color: lab(33.4296 25.4597 -70.528); }
+  .voices button { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px;
+    background: oklab(0.999998 -0.00000980496 0.0000234246 / .95); border: 1px solid #ddd; border-radius: 16px; }
+  .voice-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%;
+    overflow: hidden; background: linear-gradient(to right bottom, oklab(0.959998 -0.00000950694 0.000022471 / .9), oklab(0.959998 -0.00000950694 0.000022471 / .5)); }
+  .voice-icon img { width: 20px; height: 20px; pointer-events: none; object-fit: contain; }
+  .docs { background: #faf9f5; color: #141413; }
+  .docs a { display: flex; align-items: center; gap: 8px; color: inherit; }
+  .docs .badge { display: flex; width: 20px; height: 20px; }
+  .already-dark { background-color: #20201d; color: white; }
+  .navigation { background: #fff; color: #000; display: flex; align-items: center; gap: 12px; }
+  .navigation button, .navigation a { color: inherit; background-color: transparent; border: 0; font: 18px system-ui; }
+  .navigation a.raster { display: block; width: 78px; height: 33.59375px;
+    background: transparent url("site-assets/vrchat-plus.png") 0 0 / contain no-repeat; }
+  #raster-nav, #nav-logo-control { text-indent: -99999em; }
+  .action { color: #fff; background: rgb(43,170,193); padding: 10px 20px; border-radius: 24px;
+    display: inline-flex; gap: 8px; align-items: center; text-decoration: none; }
+  .action:hover { background-color: rgb(53,186,207); }
+  .action:focus-visible { outline: 2px solid #80caff; }
+  .action i::before { content: "\f1c9"; font: 16px public-action-icons; }
+</style>
+<section>
+  <div>
+    <div id="card-badge" class="card-icon"><svg id="card-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path id="card-path" d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12"></path><path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5"></path><circle cx="16" cy="7" r="5"></circle></svg></div>
+    <div>Cloning TTS</div>
+    <div>Clone voices with a sample.</div>
+  </div>
+</section>
+<section class="voices">
+  <button><span class="voice-icon"><img id="whisper" width="64" height="64" alt="" src="site-assets/voicechanger-whisper.webp"></span><span>Whisper</span></button>
+  <button disabled><span class="voice-icon"><img id="disabled-whisper" width="64" height="64" alt="" src="site-assets/voicechanger-whisper.webp"></span><span>Whisper unavailable</span></button>
+  <button><span class="voice-icon"><img id="mixed-art" width="24" height="24" alt="" src="compact-multicolor.svg"></span><span>Colored artwork</span></button>
+</section>
+<section class="docs">
+  <a href="#collection"><span class="badge" aria-hidden="true"><img id="unreadable" data-cross src="site-assets/claude-support-icon.svg" alt="" width="100%" height="100%"></span><span>Collection</span></a>
+  <a href="#readable"><span class="badge" aria-hidden="true"><img id="readable" data-cross data-readable src="site-assets/claude-support-icon.svg" alt="" width="100%" height="100%"></span><span>Readable resource</span></a>
+  <a href="#lightning"><span class="badge" aria-hidden="true"><img id="lightning" data-cross data-readable src="site-assets/claude-support-lightning.svg" alt="" width="100%" height="100%"></span><span>Lightning</span></a>
+  <a class="already-dark" href="#dark"><span class="badge" aria-hidden="true"><img id="dark-backdrop" data-cross src="site-assets/claude-support-icon.svg" alt="" width="100%" height="100%"></span><span>Authored dark control</span></a>
+</section>
+<div class="logo-and-navigation">
+<nav class="navigation" aria-label="VRChat public navigation specimens">
+  <button type="button" aria-expanded="false" aria-controls="folder-menu"><span id="folder-label">About</span></button>
+  <div id="folder-menu" hidden>Folder links</div>
+  <a id="plain-nav" href="#merch">Merch</a>
+  <a id="raster-nav" class="raster" href="#plus">VRC+</a>
+  <a id="visible-raster" class="raster" href="#visible">Visible text</a>
+  <a id="nav-logo-control" class="raster" href="#brand">Named logo</a>
+</nav>
+</div>
+<section aria-label="Generated action glyph">
+  <a class="action" id="font-action" href="#play"><i id="font-action-glyph" aria-hidden="true"></i> Jump in</a>
+  <a class="action" id="without-glyph" href="#same">Standalone action</a>
+</section>
+<section aria-label="Anaconda filled link specimen">
+  <style>
+    .filled-link { display:inline-block; padding:12px 24px; border:3px solid #08ca4a; border-radius:4px;
+      background:#08ca4a; color:#0c0c0c; font:600 16px/24px Inter,Verdana,sans-serif; text-decoration:none; }
+    .filled-link:hover { background:#18ce52; } .filled-link:focus-visible { outline:2px solid currentColor; }
+    .filled-link-content { display:flex; flex-direction:row-reverse; align-items:center; gap:5px; }
+    .filled-link svg { display:block; width:16px; height:24px; }
+  </style>
+  <a class="filled-link" id="kilo-control" href="#kilo">
+    <span class="filled-link-content"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path id="kilo-stroke" d="M15 3h6v6 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+    </svg></span><span id="kilo-label">Start with Kilo Free</span></span>
+  </a>
+  <a class="filled-link" href="#independent">
+    <span class="filled-link-content"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#061426" stroke-width="2">
+      <path id="kilo-independent" d="M15 3h6v6 M10 14 21 3"/>
+    </svg></span><span>Distinct authored icon</span></span>
+  </a>
+</section>
+<section class="voices" aria-label="Compact WebP tiles">
+  <button><span class="voice-icon"><img id="female" width="64" height="64" alt="" src="site-assets/voicechanger-female.webp"></span><span>Female</span></button>
+  <button><span class="voice-icon"><img id="mixed-webp" width="64" height="64" alt="" src="compact-multicolor.webp"></span><span>Colored WebP</span></button>
+</section>
+<script type="module">
+  // A normal image can display without CORS. The proof fetch must fail.
+  for (const img of document.querySelectorAll('[data-cross]')) {
+    const url = new URL(img.src);
+    url.hostname = 'localhost';
+    if (img.hasAttribute('data-readable')) url.pathname = url.pathname.replace('/fixtures/', '/cors/');
+    img.src = url.href;
+  }
+  await Promise.all([...document.images].map(img => img.decode()));
+  await document.fonts.ready;
+  document.documentElement.dataset.fixtureReady = 'yes';
+</script>
+</html>

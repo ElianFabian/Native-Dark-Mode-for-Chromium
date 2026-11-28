@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Side illustration and text backdrop</title>
+<style>
+  body { margin: 0; background: white; color: #151515; font: 18px system-ui; }
+  .hero { position: relative; z-index: 1; height: 450px; overflow: hidden; }
+  .hero::after {
+    content: ""; position: absolute; top: 0; left: calc(50% + 17px); right: 0; height: 953px;
+    background: url("site-assets/anaconda-home-hero.svg") left top / 759px auto no-repeat;
+    pointer-events: none; z-index: 0;
+  }
+  .wrapper { display: flex; align-items: center; position: relative; z-index: 1;
+    height: 100%; max-width: 1280px; margin: auto; }
+  .column { position: relative; width: 50%; }
+  .overlapping .column { width: 90%; }
+  @media (max-width: 930px) { .column { width: 90%; } }
+  a { display: inline-block; padding: 12px; color: white; background: #00c853; }
+</style>
+<section class="hero" id="side">
+  <div class="wrapper">
+    <div class="column">
+      <h1>Build on your terms</h1>
+      <p>Read and act alongside an illustration.</p>
+      <a href="#overlap">Read more</a>
+    </div>
+  </div>
+</section>
+<section class="hero overlapping" id="overlap">
+  <div class="wrapper">
+    <div class="column">
+      <h2>Text crosses into the artwork in this synthetic preservation control</h2>
+    </div>
+  </div>
+</section>
+<script>
+  const art = new Image();
+  art.src = "site-assets/anaconda-home-hero.svg";
+  art.decode().then(() => document.documentElement.dataset.fixtureReady = "yes");
+</script>
+</html>

@@ -15,8 +15,12 @@ const renderer = path.join(extension, 'website-theme.js');
 const source = await readFile(process.env.NDM_SCROLL_RENDERER ?? renderer, 'utf8');
 const anchor = '  requestPreset();';
 assert.equal(source.split(anchor).length, 2);
-const instrumented = source.replace(anchor, `  globalThis.__ndmScrollState = () => ({
+const collect = 'function collectVisibleSurfaces(onlyUnpainted, includeLookahead, changedRoots, targets = new Set(), verifyEmpty = false) {';
+assert.equal(source.split(collect).length, 2);
+const instrumented = source.replace(collect, collect+'\n    scrollGuardCollections++;').replace(anchor, `  let scrollGuardCollections = 0;
+  globalThis.__ndmScrollState = () => ({
     preset: preset ?? null, empty: scrollCollectionEmpty,
+    collections: scrollGuardCollections,
     retained: Boolean(scrollCandidates),
     unsampled: [document, ...shadowRoots].flatMap(root => [...root.querySelectorAll('*')].filter(element =>
       (element instanceof HTMLElement || element instanceof SVGSVGElement) && !element.matches(excluded) &&
@@ -33,6 +37,27 @@ const instrumented = source.replace(anchor, `  globalThis.__ndmScrollState = () 
     const visible = collectVisibleSurfaces(true, true, undefined, new Set(), true);
     return {retained: scrollCandidates?.get(document)?.has(far), collected: visible.has(far)};
   };
+  globalThis.__ndmRefreshAndRevealFarCard = () => {
+    const far = document.getElementById('scroll-far-card');
+    const edit = document.getElementById('scroll-stylesheet-edit');
+    const paint = () => getComputedStyle(far).backgroundColor;
+    const before = paint();
+    // Pick an already-dark source fill that the extension leaves as authored.
+    edit.textContent = '#scroll-far-card{background:#26394d}';
+    const hiddenTop = far.getBoundingClientRect().top;
+    // Drive the same scheduled viewport requests without yielding to idle
+    // work. The first refresh runs while the card is beyond the lookahead.
+    refreshChromium();
+    cancelAnimationFrame(viewportFrame);
+    flushViewport();
+    const whileHidden = paint();
+    far.scrollIntoView({block: 'center'});
+    scheduleViewport(true);
+    cancelAnimationFrame(viewportFrame);
+    flushViewport(performance.now());
+    return {before, whileHidden, after: paint(), hiddenTop, height: innerHeight,
+      visibleTop: far.getBoundingClientRect().top};
+  };
 ${anchor}`);
 await writeFile(renderer, instrumented);
 const expected = await expectedRendererIdentity();
@@ -45,6 +70,9 @@ function createScenario() {
   const style = document.createElement('style');
   style.textContent = '.scroll-card{background:#fff;color:#161616;display:block;width:120px;height:40px;margin:0}';
   document.head.append(style);
+  const edit = document.createElement('style');
+  edit.id = 'scroll-stylesheet-edit';
+  document.head.append(edit);
   const card = () => {
     const element = document.createElement('div');
     element.className = 'scroll-card';
@@ -82,6 +110,13 @@ function createScenario() {
   window.scrollScenario = {
     controls: () => ({light: sample(control), shadow: sample(shadowControl)}),
     scan: () => frame(() => () => sample(control)),
+    async cleanScroll() {
+      for (let step = 1; step <= 24; step++) {
+        window.scrollTo(0,step * 32);
+        await frame(() => () => scrollY);
+      }
+      return scrollY;
+    },
     addVisible(location) {
       const parent = location === 'shadow' ? shadow : location === 'pane' ? pane : mount;
       return frame(() => {
@@ -166,6 +201,11 @@ try {
     await settle('chromium');
   }
   await proveEmpty();
+  const cleanStart = (await state()).collections;
+  assert.equal(await action('cleanScroll()'), 768);
+  report.states.settledScrollCollections = (await state()).collections - cleanStart;
+  assert.equal(report.states.settledScrollCollections, 0, 'Settled scroll should reuse the empty collection proof');
+  assert.deepEqual(await action('restore()'), themed.light);
   const below = report.states.offscreenInsertion = await action('addFar()');
   assert.ok(below.y > 3000);
   assert.equal((await state()).empty, false, 'Offscreen insertion must invalidate the collection proof');
@@ -173,6 +213,17 @@ try {
   assert.ok(reveal.y >= 0 && reveal.y < 760);
   assert.deepEqual(reveal.paint, themed.light);
   assert.deepEqual(await action('restore()'), themed.light);
+  await settle('chromium');
+  await proveEmpty();
+  const updated = report.states.staleFarReveal = (await browser.inRendererWorld(page,
+    function () { return __ndmRefreshAndRevealFarCard(); }))[0].result;
+  assert.ok(updated.hiddenTop > updated.height * 2.25, 'Card starts beyond the original lookahead');
+  assert.ok(updated.visibleTop >= 0 && updated.visibleTop < updated.height, 'Card jumped into the viewport');
+  assert.equal(updated.before,themed.light.background,'Card was sampled before the edit');
+  assert.equal(updated.whileHidden,updated.before,'Far paint can wait until reveal');
+  assert.equal(updated.after,'rgb(38, 57, 77)','Already-sampled far card retained obsolete paint after stylesheet edit');
+  await page.evaluate("document.getElementById('scroll-stylesheet-edit').textContent=''");
+  assert.deepEqual(await action('restore()'),themed.light);
   await settle('chromium');
   const seedRetainedFar = async () => (await browser.inRendererWorld(page,
     function () { return __ndmRetainFarCard(); }))[0].result;

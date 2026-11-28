@@ -35,5 +35,35 @@
     track.style.cssText = 'transition: transform .26s ease; transform: translateX(-489px)';
   };
   document.querySelector('#previous').onclick = () => track.removeAttribute('style');
+  const foregroundMode = new URLSearchParams(location.search).get('foreground');
+  if (foregroundMode === 'labels' || foregroundMode === 'ancestor') {
+    const style = document.createElement('style');
+    style.textContent = '.probe-track span:not([class]){color:#483567}.probe-track .ink-parent span{color:inherit}' +
+      '.probe-track .ink-parent{color:#cc0c39;background:white}' +
+      '.probe-track[style*="(-489px)"] .ink-parent{color:#2162a1}' +
+      '.ink-frame{position:relative;color:#222}.ink-frame::before{content:"";position:absolute;inset:0;border:1px solid transparent}' +
+      '.probe-track[style*="(-489px)"] .ink-frame::before{border-right-color:#aaa}';
+    document.head.append(style);
+    for (const card of track.children) {
+      for (const span of card.querySelectorAll('span:not([class])')) span.textContent = 'a';
+      card.insertAdjacentHTML('beforeend','<div class="ink-parent"><span>Ink</span></div>' +
+        '<div class="ink-frame" role="listitem">Frame</div><div class="ink-control">Stable</div>');
+    }
+    if (foregroundMode === 'ancestor') {
+      const parent = document.createElement('div');
+      parent.id = 'ink-state';
+      parent.style.backgroundColor = 'white';
+      for (const ink of ['#c00','#555','#777','#999','#238','#080','rgba(70,70,70,.55)']) {
+        const span = document.createElement('span');
+        span.textContent = 'Aa';
+        span.style.color = ink;
+        parent.append(span);
+      }
+      track.children[4].append(parent);
+      if (new URLSearchParams(location.search).has('ndmAncestorDisabled')) parent.setAttribute('aria-disabled','true');
+      document.querySelector('#next').addEventListener('click', () => parent.setAttribute('aria-disabled','true'));
+      document.querySelector('#previous').addEventListener('click', () => parent.removeAttribute('aria-disabled'));
+    }
+  }
   document.documentElement.dataset.fixtureReady = 'yes';
 </script>

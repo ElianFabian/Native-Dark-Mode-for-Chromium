@@ -94,6 +94,8 @@
   "ruleCount": "{shown} von {total} Regeln werden angezeigt.",
   "ruleSaved": "Regel gespeichert.",
   "excludeSubdomain": "Diese Subdomain ausschließen",
+  "excludePath": "Diesen Pfad ausschließen",
+  "excludePathHelp": "Speichert eine Ausnahme für diesen Pfad. „Unterpfade einschließen“ bestimmt, ob die Ausnahme auch für Unterpfade gilt.",
   "sortRules": "Regeln sortieren",
   "alphabetical": "Alphabetisch",
   "groupDomains": "Nach Domain gruppieren",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "Export vorbereitet: {rules} Regeln, {trash} Papierkorbeinträge und Regelstandardwerte. Prüfen Sie die Browser-Downloads.",
   "importTrashSaved": "Papierkorb: {added} hinzugefügt, {skipped} unverändert.",
   "importDefaultsSaved": "Regelstandardwerte importiert.",
-  "errorBackupSection": "Die Bereiche der Sicherung sind ungültig oder nicht verfügbar."
+  "errorBackupSection": "Die Bereiche der Sicherung sind ungültig oder nicht verfügbar.",
+  "attenuateIntenseBackgrounds": "Kräftige Hintergründe abdunkeln",
+  "attenuateIntenseBackgroundsHelp": "Gilt für große Flächen mit kräftigen Farben im simulierten nativen Modus."
 }

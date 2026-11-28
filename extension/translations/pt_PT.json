@@ -94,6 +94,8 @@
   "ruleCount": "A mostrar {shown} de {total} regras.",
   "ruleSaved": "Regra guardada.",
   "excludeSubdomain": "Excluir este subdomínio",
+  "excludePath": "Excluir este caminho",
+  "excludePathHelp": "Guarda uma exclusão para este caminho. «Incluir subcaminhos» determina se também se aplica aos caminhos descendentes.",
   "sortRules": "Ordenar regras",
   "alphabetical": "Alfabético",
   "groupDomains": "Agrupar por domínio",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "Exportação preparada: {rules} regras, {trash} entradas no lixo e valores predefinidos. Consulte as transferências do navegador.",
   "importTrashSaved": "Lixo: {added} adicionadas, {skipped} sem alterações.",
   "importDefaultsSaved": "Valores predefinidos importados.",
-  "errorBackupSection": "As secções da cópia são inválidas ou não estão disponíveis."
+  "errorBackupSection": "As secções da cópia são inválidas ou não estão disponíveis.",
+  "attenuateIntenseBackgrounds": "Atenuar fundos intensos",
+  "attenuateIntenseBackgroundsHelp": "Aplica-se a grandes áreas de cor viva no modo Nativo simulado."
 }

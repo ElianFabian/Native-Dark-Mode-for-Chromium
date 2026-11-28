@@ -94,6 +94,8 @@
   "ruleCount": "Showing {shown} of {total} rules.",
   "ruleSaved": "Rule saved.",
   "excludeSubdomain": "Exclude this subdomain",
+  "excludePath": "Exclude this path",
+  "excludePathHelp": "Saves an exclusion for this path. Include subpaths controls whether it also covers descendants.",
   "sortRules": "Sort rules",
   "alphabetical": "Alphabetical",
   "groupDomains": "Group by domain",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "Export prepared: {rules} rules, {trash} Trash entries and rule defaults. Check your browser downloads.",
   "importTrashSaved": "Trash: {added} added, {skipped} unchanged.",
   "importDefaultsSaved": "Rule defaults imported.",
-  "errorBackupSection": "The backup sections are invalid or unavailable."
+  "errorBackupSection": "The backup sections are invalid or unavailable.",
+  "attenuateIntenseBackgrounds": "Dim intense backgrounds",
+  "attenuateIntenseBackgroundsHelp": "Applies to large areas of vivid color in Simulated Native."
 }

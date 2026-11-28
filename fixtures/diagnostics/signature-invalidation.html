@@ -19,4 +19,11 @@
     document.getElementById('changes').textContent = enabled ?
       '#pseudo::before { border-color: #444; border-width: 4px; } #edge { border-right-width: 4px; }' : '';
   };
+  if (new URLSearchParams(location.search).has('followup')) {
+    // Let the test queue a follow-up before the outgoing scan reaches the
+    // edge, then edit the edge's stylesheet before the follow-up reaches it.
+    const padding = () => Array.from({length:32},()=>document.createElement('div'));
+    document.body.prepend(...padding());
+    document.body.append(...padding());
+  }
 </script>

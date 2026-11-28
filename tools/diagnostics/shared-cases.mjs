@@ -271,6 +271,14 @@ export const sharedCaseUnits = [
       "background-wordmarks"
     ]
   },
+  { id: 'compact-external-glyphs', groups: ['icons', 'images', 'borders'], includes: ['compact-external-glyphs'] },
+  { id: 'voicechooser-oklab', groups: ['surfaces', 'states'], includes: ['voicechooser-oklab'] },
+  { id: 'tintype-sticky-header', groups: ['surfaces', 'states', 'icons'], includes: ['tintype-sticky-header'] },
+  { id: 'widget-icon-contrast', groups: ['icons', 'images'], includes: ['widget-icon-contrast'] },
+  { id: 'fixed-artwork-hero', groups: ['images', 'surfaces'], includes: ['fixed-artwork-hero'] },
+  { id: 'side-illustration', groups: ['images', 'surfaces'], includes: ['side-illustration'] },
+  { id: 'primeit-job-card', groups: ['icons', 'surfaces', 'states'], includes: ['primeit-job-card'] },
+  { id: 'primeit-intranet-canvas', groups: ['surfaces'], includes: ['primeit-intranet-canvas'] },
   {
     "id": "headed-compact-image-glyph",
     "groups": [

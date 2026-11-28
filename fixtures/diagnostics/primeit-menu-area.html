@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>PrimeIT · menú a pantalla completa y acento pequeño</title>
+<style>
+  body { margin:0; background:white; color:#0b0d0b; font:18px system-ui; }
+  button { font:inherit; padding:.5em 1em; }
+  #toggle, #ghost-toggle, #accent { position:fixed; top:24px; z-index:51; border:1px solid #0b0d0b; }
+  #toggle, #ghost-toggle { width:90px; height:44px; border:0; }
+  #toggle { left:24px; background:#54e50d; }
+  #ghost-toggle { left:124px; background:transparent; }
+  header button span { display:block; }
+  header button > span > span { width:36px; height:2px; margin:4px auto; background:#0b0d0b; }
+  #accent { right:24px; background:#54e50d; color:#0b0d0b; }
+  nav { position:fixed; inset:0 auto auto 0; z-index:50; width:100vw; height:100vh; overflow:hidden;
+    background:#54e50d; color:#0b0d0b; transform:translate3d(0,-130%,0);
+    transition:transform .8s cubic-bezier(.76,0,.175,1); display:flex; align-items:center; justify-content:center;
+    pointer-events:none; }
+  nav[data-open] { transform:translate3d(0,0,0); pointer-events:auto; }
+  nav.narrow { width:min(320px,100vw); }
+  main > header { height:90vh; background:#54e50d; display:grid; place-items:center; }
+  .job-copy { width:min(980px,80vw); }
+  .job-copy h3 { margin:0; color:#fff; font:700 52px/1.2 Montserrat,Helvetica,Arial,sans-serif; }
+  nav a { display:block; width:max-content; max-width:100%; color:inherit; font-weight:700; margin:.45em; text-decoration:none; }
+  nav a[aria-current], nav a:hover { text-decoration:underline; }
+  nav a:focus-visible { outline:2px solid currentColor; }
+  #menu-icon { width:24px; height:24px; fill:currentColor; }
+</style>
+<header>
+  <button id="toggle" type="button" aria-label="Menú" aria-controls="navigation" aria-expanded="false"><span><span></span><span></span><span></span></span></button>
+  <button id="ghost-toggle" type="button" aria-label="Control transparente" aria-expanded="false"><span><span></span><span></span><span></span></span></button>
+</header>
+<nav id="navigation" inert aria-label="Menú principal">
+  <div>
+    <a href="#inicio">Inicio</a>
+    <a href="#ofertas" aria-current="page">Ofertas de empleo</a>
+    <a href="#contacto">Contactos</a>
+    <svg id="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zm2 2v2l7 5 7-5V7l-7 5z" fill-rule="evenodd"/></svg>
+  </div>
+</nav>
+<button id="accent" type="button">Acento</button>
+<main>
+  <header id="hero">
+    <div class="job-copy"><h3>Android Developer</h3><span>España · Jornada completa</span></div>
+  </header>
+  <section><h2>Detalles de la oferta</h2></section>
+</main>
+<script>
+  const nav = document.querySelector('nav');
+  const button = document.getElementById('toggle');
+  button.addEventListener('click', () => {
+    const open = !nav.hasAttribute('data-open');
+    nav.toggleAttribute('data-open', open);
+    nav.inert = !open;
+    button.setAttribute('aria-expanded', String(open));
+  });
+  document.documentElement.dataset.fixtureReady = 'yes';
+</script>
+</html>

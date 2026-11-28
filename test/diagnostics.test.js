@@ -145,7 +145,7 @@ test('captured site assets retain pinned bytes and fixture resource delivery sem
   const manifest = JSON.parse(await readFile(new URL('sources.json', base), 'utf8'));
   assert.ok(manifest.length >= 20);
   for (const asset of manifest) {
-    assert.match(asset.file, /^[\w-]+\.(svg|png|gif|jpg|jpeg)$/);
+    assert.match(asset.file, /^[\w-]+\.(svg|png|gif|jpg|jpeg|webp)$/);
     const bytes = await readFile(new URL(asset.file, base));
     assert.equal(bytes.length, asset.bytes, asset.file);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256, asset.file);

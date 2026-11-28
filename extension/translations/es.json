@@ -94,6 +94,8 @@
   "ruleCount": "Se muestran {shown} de {total} reglas.",
   "ruleSaved": "Regla guardada.",
   "excludeSubdomain": "Excluir este subdominio",
+  "excludePath": "Excluir esta ruta",
+  "excludePathHelp": "Guarda una exclusión para esta ruta. «Incluir subrutas» determina si también se aplica a sus subrutas.",
   "sortRules": "Ordenar reglas",
   "alphabetical": "Alfabético",
   "groupDomains": "Agrupar por dominio",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "Exportación preparada: {rules} reglas, {trash} entradas de papelera y valores predeterminados. Revisa las descargas del navegador.",
   "importTrashSaved": "Papelera: {added} añadidas, {skipped} sin cambios.",
   "importDefaultsSaved": "Valores predeterminados importados.",
-  "errorBackupSection": "Las secciones de la copia no son válidas o no están disponibles."
+  "errorBackupSection": "Las secciones de la copia no son válidas o no están disponibles.",
+  "attenuateIntenseBackgrounds": "Atenuar fondos intensos",
+  "attenuateIntenseBackgroundsHelp": "Se aplica a superficies grandes de colores intensos en Nativo simulado."
 }

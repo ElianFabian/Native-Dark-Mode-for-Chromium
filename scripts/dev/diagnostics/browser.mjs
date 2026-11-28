@@ -14,24 +14,31 @@ export async function until(fn, label, timeout = 15000) {
 const cleanupError = error => ({ code: error.code ?? error.name ?? 'Error', message: error.message });
 
 // Own ChildProcess handle only; never discover or terminate a browser by a reused PID.
-export function createBrowserCloser({ child, profile, sockets = [], getLaunchError = () => undefined, removeProfile = rm, exitTimeoutMs = 3000 }) {
+export function createBrowserCloser({ child, profile, sockets = [], getLaunchError = () => undefined, removeProfile = rm,
+  requestExit, gracefulTimeoutMs = 1000, exitTimeoutMs = 3000 }) {
   let closing;
   return () => closing ??= (async () => {
     const absolute = path.resolve(profile), errors = [];
     const result = { status: 'incomplete', profilePath: absolute,
       browser: { status: 'incomplete', processId: child.pid }, profile: { status: 'incomplete' }, errors };
+    const exited = () => child.exitCode !== null || child.signalCode != null || (!Number.isInteger(child.pid) && Boolean(getLaunchError()));
+    const waitForExit = (request, timeout, onError) => {
+      if (exited()) return;
+      return new Promise(resolve => {
+        const done = () => { clearTimeout(timer); child.removeListener('exit', done); resolve(); };
+        const timer = setTimeout(done, timeout);
+        child.once('exit', done);
+        const failed = error => { onError?.(error); done(); };
+        try { Promise.resolve(request()).catch(failed); } catch (error) { failed(error); }
+      });
+    };
+    // The connection can close before CDP replies. The owned process exit
+    // still determines whether cleanup can proceed.
+    if (requestExit) await waitForExit(requestExit, gracefulTimeoutMs);
     for (const socket of sockets) {
       try { socket.close(); } catch (error) { errors.push({ phase: 'connection', ...cleanupError(error) }); }
     }
-    const exited = () => child.exitCode !== null || child.signalCode != null || (!Number.isInteger(child.pid) && Boolean(getLaunchError()));
-    if (!exited()) {
-      await new Promise(resolve => {
-        const done = () => { clearTimeout(timer); child.removeListener('exit', done); resolve(); };
-        const timer = setTimeout(done, exitTimeoutMs);
-        child.once('exit', done);
-        try { child.kill(); } catch (error) { errors.push({ phase: 'browser', ...cleanupError(error) }); done(); }
-      });
-    }
+    await waitForExit(() => child.kill(), exitTimeoutMs, error => errors.push({ phase: 'browser', ...cleanupError(error) }));
     result.browser.status = exited() ? 'complete' : 'incomplete';
     if (!exited()) errors.push({ phase: 'browser', code: 'EXIT_UNCONFIRMED', message: 'Browser exit was not observed before the cleanup deadline.' });
     if (path.dirname(absolute) !== path.resolve(tmpdir()) || !path.basename(absolute).startsWith('ndm-lab-')) {
@@ -69,8 +76,10 @@ export async function launchBrowser(executable, { extensionDirectory = path.join
   const child = spawn(selected, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-background-networking',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--load-extension=${extensionDirectory}`,
     ...(insecureLocalOrigin ? ['--host-resolver-rules=MAP ndm-identity.test 127.0.0.1', '--no-proxy-server'] : []), 'about:blank'], { windowsHide: true, stdio: 'ignore' });
-  let launchError; child.on('error', error => { launchError = error; });
-  const close = createBrowserCloser({ child, profile, sockets, getLaunchError: () => launchError });
+  let launchError, connection;
+  child.on('error', error => { launchError = error; });
+  const close = createBrowserCloser({ child, profile, sockets, getLaunchError: () => launchError,
+    requestExit: () => connection ? connection.send('Browser.close') : Promise.reject(Error('Browser connection unavailable')) });
   try {
     const port = await until(async () => {
       if (launchError) throw launchError;
@@ -102,7 +111,7 @@ export async function launchBrowser(executable, { extensionDirectory = path.join
         return result.result.value;
       } };
     };
-    const connection = await connect(`ws://127.0.0.1:${port[0]}${port[1]}`);
+    connection = await connect(`ws://127.0.0.1:${port[0]}${port[1]}`);
     const targets = async () => (await fetch(endpoint + '/json/list')).json();
     const open = async url => {
       const { targetId } = await connection.send('Target.createTarget', { url });
@@ -112,9 +121,11 @@ export async function launchBrowser(executable, { extensionDirectory = path.join
     const worker = await until(async () => (await targets()).find(t => t.type === 'service_worker' && t.url.endsWith('/background.js')), 'extension worker');
     let manager = await open(worker.url.replace('/background.js', '/options.html'));
     await until(() => manager.evaluate("document.readyState==='complete'"), 'extension manager');
-    const rule = async (url, theme, level = 'off') => {
+    const rule = async (url, theme, level = 'off', iconCdnOrigin, attenuateIntenseBackgrounds = false) => {
       const response = await manager.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ type: 'save', rule: { url, scope: 'section', enabled: theme !== 'source',
-        preset: theme === 'source' ? 'chromium' : theme, emphasizeSeparators: level === 'off' ? false : level === 'medium' ? true : level } })})`);
+        preset: theme === 'source' ? 'chromium' : theme, emphasizeSeparators: level === 'off' ? false : level === 'medium' ? true : level,
+        attenuateIntenseBackgrounds,
+        ...(iconCdnOrigin === undefined ? {} : { iconCdnOrigin }) } })})`);
       if (response?.error) throw Error(response.error);
     };
     // Resolve only a target owned by this browser; no URL matching or script injection for identity queries.

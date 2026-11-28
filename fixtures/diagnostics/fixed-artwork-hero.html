@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Fixed decorative artwork and foreground rail</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 18px system-ui; color: #1f2937; }
+  .shell { position: relative; overflow: hidden; background: #fff; }
+  #art { position: fixed; inset: 0; width: calc(100% - 12px); height: 100vh;
+    background-image: url("site-assets/apiiro-hero.png"), linear-gradient(#f6faf8 0%, #eaf6f0 55%, white 100%);
+    background-repeat: no-repeat; background-size: 100% 100%, 100% 100%; background-position: center top; }
+  .header-controls { position: fixed; top: 12px; right: 18px; z-index: 50; }
+  .foreground { position: relative; z-index: 10; min-height: 150vh; text-align: center; padding-top: 118px; }
+  .rail { position: fixed; top: 60px; left: 0; z-index: 40; padding-left: 10px; pointer-events: none; }
+  .rail a { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+    color: #1f2937; border-radius: 8px; pointer-events: auto; }
+  .rail a:hover { background-color: #f3f4f6; }
+  .rail a:focus-visible { outline: 2px solid #4685fd; }
+  .rail button { display: flex; border: 0; background: transparent; pointer-events: auto; }
+  .rail button:hover { opacity: .8; }
+  .clip-mark { width: 27.6104px; height: 28px; overflow: hidden; }
+  .clip-mark img { display: block; height: 28px; max-width: none; }
+  #poster { display: block; margin: 40px auto; width: 240px; height: 140px; object-fit: fill; }
+  .chips { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px;
+    min-height: 33px; border: 1px solid #e5e7eb; border-radius: 9999px; background: white; }
+  .chip img { width: 16px; height: 16px; }
+</style>
+<div class="shell">
+  <div id="art"></div>
+  <div class="header-controls"><button type="button">Foreground action</button></div>
+  <main class="foreground">
+    <nav class="rail" aria-label="Navigation">
+      <a href="#poster" id="rail-link" aria-label="Home"><svg id="rail-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="rail-stroke" d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <button id="sidebar-button" type="button" aria-label="Open sidebar"><div id="mark-clip" class="clip-mark"><img id="sidebar-mark" alt="Apiiro" src="site-assets/apiiro-sidebar-mark.svg"></div></button>
+      <button type="button" aria-label="Open colored sidebar"><div class="clip-mark"><img id="colored-mark" alt="Multicolor brand" src="clipped-multicolor.svg"></div></button>
+    </nav>
+    <h1 id="heading">Protect any coding agent</h1>
+    <div class="chips">
+      <div class="chip" id="chip"><img id="chip-icon" alt="GitHub" src="site-assets/apiiro-github.png" data-cors><span>banking-app (main)</span><button type="button">✕</button></div>
+      <div class="chip"><img id="colored-chip" alt="Colored artwork" src="compact-multicolor.png"><span>Colored artwork</span><button type="button">✕</button></div>
+      <div class="chip"><img id="blocked-chip" alt="Unreadable dark artwork" src="site-assets/apiiro-github.png" data-blocked><span>Unavailable proof</span><button type="button">✕</button></div>
+    </div>
+    <img id="poster" src="site-assets/apiiro-hero.png" alt="Foreground artwork preservation control">
+  </main>
+</div>
+<script type="module">
+  for (const img of document.querySelectorAll('[data-cors],[data-blocked]')) {
+    const url = new URL(img.src);
+    url.hostname = 'localhost';
+    if (img.hasAttribute('data-cors')) url.pathname = url.pathname.replace('/fixtures/', '/cors/');
+    img.src = url.href;
+  }
+  await Promise.all([...document.images].map(img => img.decode()));
+  document.documentElement.dataset.fixtureReady = 'yes';
+</script>
+</html>

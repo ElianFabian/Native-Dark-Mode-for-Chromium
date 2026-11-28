@@ -13,6 +13,23 @@ test('backup version 2 round-trips custom presets and rejects unknown presets', 
   assert.throws(() => parseBackup(JSON.stringify(backup)), /invalid/i);
 });
 
+test('version 4 backups preserve the intense-background choice for rules, Trash and defaults', () => {
+  const plain = normalizeRule({url:'example.com', preset:'chromium'});
+  assert.equal(plain.attenuateIntenseBackgrounds, undefined);
+  assert.equal(normalizeRuleDefaults().attenuateIntenseBackgrounds, undefined);
+  const optedIn = {...plain, attenuateIntenseBackgrounds:true};
+  assert.equal(createBackup([optedIn]).version, 4);
+  const backup = createBackup([optedIn], {
+    trash:[{id:'deleted', rule:optedIn}], ruleDefaults:{attenuateIntenseBackgrounds:true}
+  });
+  const restored = parseConfigurationBackup(JSON.stringify(backup));
+  assert.deepEqual(restored.rules, [optedIn]);
+  assert.deepEqual(restored.trash[0].rule, optedIn);
+  assert.equal(restored.ruleDefaults.attenuateIntenseBackgrounds, true);
+  backup.ruleDefaults.attenuateIntenseBackgrounds = 'true';
+  assert.throws(() => parseConfigurationBackup(JSON.stringify(backup)), /invalid/i);
+});
+
 const rule = (url, enabled = true, includeSubdomains = false) => normalizeRule({ url, scope: 'section', enabled, includeSubdomains });
 const encode = rules => JSON.stringify(createBackup(rules));
 

@@ -94,6 +94,8 @@
   "ruleCount": "显示 {total} 条规则中的 {shown} 条。",
   "ruleSaved": "规则已保存。",
   "excludeSubdomain": "排除此子域名",
+  "excludePath": "排除此路径",
+  "excludePathHelp": "保存此路径的排除规则。是否同时排除子路径由“包含子路径”设置决定。",
   "sortRules": "排序规则",
   "alphabetical": "按字母顺序",
   "groupDomains": "按域名分组",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "导出已就绪：{rules} 条规则、{trash} 个回收站项目和规则默认设置。请查看浏览器下载。",
   "importTrashSaved": "回收站：新增 {added} 项，{skipped} 项未更改。",
   "importDefaultsSaved": "已导入规则默认设置。",
-  "errorBackupSection": "备份部分无效或不可用。"
+  "errorBackupSection": "备份部分无效或不可用。",
+  "attenuateIntenseBackgrounds": "调暗鲜艳背景",
+  "attenuateIntenseBackgroundsHelp": "适用于模拟原生模式下的大面积鲜艳背景。"
 }

@@ -194,6 +194,37 @@ test('separator emphasis follows the winning rule across custom themes', async (
   assert.equal((await manager.apply(tab.id)).emphasizeSeparators, 'maximum');
 });
 
+test('an automatic CDN follows the current tab origin without changing the saved rule', async () => {
+  const { api, manager, tab, calls } = integration();
+  api.tabs.sendMessage = async (...args) => { calls.push(args); return true; };
+  const [saved] = await manager.save({ url: 'https://claude.com', includeSubdomains: true,
+    enabled: true, preset: 'chromium' });
+  tab.url = 'https://support.claude.com/en/articles/1';
+  assert.equal((await manager.apply(tab.id)).iconCdnOrigin, 'https://downloads.intercomcdn.com');
+  assert.equal(calls[0][1].iconCdnOrigin, 'https://downloads.intercomcdn.com');
+  assert.equal(calls[1][1].iconCdnOrigin, undefined);
+  assert.deepEqual(await manager.list(), [saved]);
+  tab.url = 'https://claude.com/';
+  assert.equal((await manager.apply(tab.id)).iconCdnOrigin, undefined);
+  assert.equal(calls[2][1].iconCdnOrigin, null);
+});
+
+test('verified CDN origins are recorded once on the winning rule and survive a settings edit', async () => {
+  const { manager, tab } = integration();
+  const [site] = await manager.save({ url: 'https://example.com', enabled: true, preset: 'chromium' });
+  const input = { url: 'https://example.com/articles', scope: 'section', enabled: true, preset: 'chromium' };
+  const [, section] = await manager.save(input);
+  await manager.noteIconCdn(tab.id, tab.url + 'stale', 'https://stale.example.org');
+  await manager.noteIconCdn(tab.id, tab.url, 'https://example.com');
+  await Promise.all(Array.from({length: 2}, () => manager.noteIconCdn(tab.id, tab.url, 'https://art.example.org')));
+  await manager.replaceScope(section.id, { ...input, emphasizeSeparators: true });
+  const [savedSite, savedSection] = await manager.list();
+  assert.deepEqual(savedSite, site);
+  assert.deepEqual(savedSection.observedIconCdns, ['https://art.example.org']);
+  assert.equal(savedSection.iconCdnOrigin, undefined);
+  assert.equal(savedSection.emphasizeSeparators, true);
+});
+
 test('the extension store is protected without changing saved rules', async () => {
   assert.equal(isExtensionStore('https://chrome.google.com/webstore/detail/example'), true);
   assert.equal(isExtensionStore('https://chrome.google.com/other'), false);
@@ -334,6 +365,37 @@ test('the subdomain action excludes the current host at the inherited section an
   assert.equal(matchingRule(rules, tab.url).enabled, false);
   assert.equal(matchingRule(rules, 'https://other.amazon.com.au/deals').enabled, true);
   await assert.rejects(manager.excludeInheritedHost(7, tab.url), /no longer inherits/);
+});
+
+test('the path action respects subpaths and preserves the parent and more specific rules', async () => {
+  for (const [parentUrl, includeSubpaths] of [['example.com', false], ['example.com/articles', true]]) {
+    const { manager, tab } = integration();
+    tab.url = 'https://example.com/articles/one?view=print#top';
+    const [parent] = await manager.save({ url: parentUrl, scope: 'section', enabled: true, preset: 'chromium' });
+    const [, child] = await manager.save({ url: 'example.com/articles/one/preview', scope: 'section', enabled: true, preset: 'soft' });
+    const rules = await manager.excludeInheritedPath(tab.id, tab.url, parent.id, includeSubpaths);
+    const exclusion = matchingRule(rules, tab.url);
+    assert.deepEqual(rules.slice(0, 2), [parent, child]);
+    assert.equal(exclusion.path, '/articles/one');
+    assert.equal(exclusion.enabled, false);
+    assert.equal(exclusion.includeSubpaths !== false, includeSubpaths);
+    assert.equal(exclusion.preset, 'chromium');
+    assert.equal(matchingRule(rules, 'https://example.com/articles/two').id, parent.id);
+    assert.equal(matchingRule(rules, 'https://example.com/articles/one/history').enabled, !includeSubpaths);
+    assert.equal(matchingRule(rules, 'https://example.com/articles/one/preview').id, child.id);
+    await assert.rejects(manager.excludeInheritedPath(tab.id, tab.url, parent.id, includeSubpaths), /no longer inherits/);
+  }
+});
+
+test('the path action rejects a stale tab, a changed winning rule and the saved rule’s own path', async () => {
+  const { manager, tab } = integration();
+  const [website] = await manager.save({url:'example.com', enabled:true});
+  const [, parent] = await manager.save({url:'example.com/articles', scope:'section', enabled:true});
+  await assert.rejects(manager.excludeInheritedPath(tab.id, 'https://example.com/articles/two', parent.id, false), /no longer inherits/);
+  await assert.rejects(manager.excludeInheritedPath(tab.id, tab.url, website.id, true), /no longer inherits/);
+  tab.url = 'https://example.com/articles/';
+  await assert.rejects(manager.excludeInheritedPath(tab.id, tab.url, parent.id, true), /no longer inherits/);
+  assert.deepEqual(await manager.list(), [website, parent]);
 });
 
 test('a regional rule offers an exact exclusion for its www alias without subdomains enabled', async () => {

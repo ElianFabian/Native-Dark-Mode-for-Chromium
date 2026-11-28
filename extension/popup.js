@@ -1,4 +1,4 @@
-import { normalizeRule, orderRules, groupRulesByDomain, ruleAddress, ruleHostPattern, matchingRule, inheritedExclusion,
+import { normalizeRule, orderRules, groupRulesByDomain, ruleAddress, ruleHostPattern, matchingRule, inheritedExclusion, inheritedPathExclusion,
   isExtensionStore, isSeparatorEmphasis, normalizeRuleDefaults } from './rules.js';
 import { regionalBaseForHost, regionalDomain } from './domains.js';
 import { requestWithTimeout } from './request.js';
@@ -211,6 +211,7 @@ function draft(enabled) {
     includeRegionalDomains: Boolean(host && regionalBaseForHost(host)),
     preset: readChoice($('#website-preset')),
     emphasizeSeparators: separatorEmphasis(),
+    attenuateIntenseBackgrounds: $('#attenuate-intense-backgrounds').checked,
     enabled
   };
 }
@@ -219,6 +220,15 @@ function selected() {
   try {
     const id = normalizeRule(draft(false)).id;
     return snapshot?.rules.find(rule => rule.id === id);
+  } catch { return undefined; }
+}
+
+function pathExclusionForDraft() {
+  if (isManager || !tab || readChoice($('#scope')) !== 'section') return undefined;
+  try {
+    const candidate = normalizeRule(draft(false));
+    const exclusion = inheritedPathExclusion(snapshot?.matching, tab.url, candidate.includeSubpaths !== false);
+    return exclusion?.id === candidate.id ? exclusion : undefined;
   } catch { return undefined; }
 }
 
@@ -269,7 +279,8 @@ function updateButton() {
     $('#parent-domain-label').textContent = t(inheritsActiveParent ? 'includeInheritedParentDomain' : 'includeParentDomain',
       { domain: parentDomain });
   }
-  const disables = Boolean(displayedRule?.enabled && !needsResume);
+  const excludePath = !displayedRule && pathExclusionForDraft();
+  const disables = Boolean(excludePath || (displayedRule?.enabled && !needsResume));
   $('#toggle').toggleAttribute('data-disables', disables);
   $('#toggle').toggleAttribute('data-reenables', displayedRule?.enabled === false);
   if (isManager) {
@@ -277,9 +288,12 @@ function updateButton() {
   } else {
     const broadRule = displayedRule && (displayedRule.includeRegionalDomains ||
       inheritedExclusion({ ...displayedRule, enabled: true }, tab?.url));
-    $('#popup-disable-label').textContent = broadRule
+    $('#popup-disable-label').textContent = excludePath ? t('excludePath') : broadRule
       ? t('disableInheritedRule', { scope: ruleHostPattern(displayedRule) + displayedRule.path.replace(/^\/$/, '') })
       : t('disableSave');
+    const help = $('#toggle-help');
+    help.dataset.i18n = excludePath ? 'excludePathHelp' : 'toggleHelp';
+    help.textContent = t(help.dataset.i18n);
   }
   const protectedPage = !isManager && Boolean(unsupportedTabReason);
   const canEdit = isManager ? Boolean(snapshot) : Boolean(tab?.id) && !protectedPage;
@@ -460,22 +474,25 @@ function showRule(rule) {
   }
   const tabSite = !isManager && tab && regionalBaseForHost(new URL(tab.url).host);
   const ruleSite = rule && regionalBaseForHost(rule.host);
-  const inheritsParent = Boolean(tabSite?.subdomain && rule?.includeSubdomains && ruleSite &&
+  const pathDraft = !isManager && scope === 'section' && inheritedPathExclusion(rule, tab?.url);
+  const inheritsParent = Boolean(!pathDraft && tabSite?.subdomain && rule?.includeSubdomains && ruleSite &&
     !ruleSite.subdomain && (rule.includeRegionalDomains ? tabSite.name === ruleSite.name : tabSite.domain === ruleSite.domain));
   if (inheritsParent) {
     const address = new URL(suggestedAddress);
     address.hostname = `${tabSite.subdomain}.${ruleSite.domain}`;
     suggestedAddress = address.href;
   }
+  if (pathDraft) suggestedAddress = new URL(tab.url).origin + pathDraft.path;
   $('#address').value = suggestedAddress;
   writeChoice($('#scope'), scope);
   const domains = domainDefaultsFor(scope);
-  $('#subpaths').checked = rule ? rule.includeSubpaths !== false : domains.subpaths !== false;
-  $('#subdomains').checked = rule ? rule.includeSubdomains && !inheritsParent : domains.subdomains === true;
+  $('#subpaths').checked = rule && !pathDraft ? rule.includeSubpaths !== false : domains.subpaths !== false;
+  $('#subdomains').checked = !pathDraft && (rule ? rule.includeSubdomains && !inheritsParent : domains.subdomains === true);
   $('#parent-domain').checked = rule ? inheritsParent : domains.parentDomain === true;
-  $('#regional').checked = rule ? rule.includeRegionalDomains === true : domains.regional === true;
+  $('#regional').checked = !pathDraft && (rule ? rule.includeRegionalDomains === true : domains.regional === true);
   writeChoice($('#website-preset'), (rule ? rule.preset : ruleDefaults.preset) ?? 'native');
   showSeparatorEmphasis(rule ?? ruleDefaults);
+  $('#attenuate-intense-backgrounds').checked = (rule ?? ruleDefaults).attenuateIntenseBackgrounds === true;
   updateButton();
 }
 
@@ -672,7 +689,8 @@ function render(value, toggledButton, previousEditedId) {
   const previous = snapshot;
   snapshot = value;
   renderStatus(value.state);
-  if (isManager) $('#diagnostic').textContent = JSON.stringify(value, null, 2);
+  if (isManager) $('#diagnostic').textContent = JSON.stringify(value,
+    (key, field) => key === 'iconCdnOrigin' || key === 'observedIconCdns' ? undefined : field, 2);
   if (editingId && !value.rules.some(rule => rule.id === editingId)) {
     editingId = undefined;
     showRule();
@@ -722,7 +740,7 @@ async function request(message, { retainedButton, removedRow } = {}) {
     if (editingId && message.type === 'replace-scope') editingId = normalizeRule(message.rule).id;
     if (removedRow) await animateRuleRemoval(removedRow);
     render(value, retainedButton, message.type === 'replace-scope' ? message.id : undefined);
-    if (message.type === 'exclude-inherited-host' && value.matching) showRule(value.matching);
+    if (['exclude-inherited-host', 'exclude-inherited-path'].includes(message.type) && value.matching) showRule(value.matching);
     if (isManager && (message.type === 'save' || message.type === 'replace-scope')) {
       showSavedScope(message.rule);
       notifyRule('ruleSaved');
@@ -980,14 +998,23 @@ $('#language')?.addEventListener('change', async event => {
 });
 
 $('#toggle').addEventListener('click', () => {
+  const rule = selected();
+  const exclusion = !rule && pathExclusionForDraft();
+  if (exclusion) {
+    void request({ type: 'exclude-inherited-path', url: tab.url, ruleId: snapshot.matching.id,
+      includeSubpaths: exclusion.includeSubpaths !== false }, { retainedButton: $('#toggle') });
+    return;
+  }
   const needsResume = snapshot?.state.suspended || snapshot?.state.error;
   void request({ type: 'save', replacedSectionId: sectionToReplace?.id,
-    rule: draft(!selected()?.enabled || Boolean(needsResume)) });
+    rule: draft(!rule?.enabled || Boolean(needsResume)) });
 });
-$('#save').addEventListener('click', () => request({
-  type: editingId ? 'replace-scope' : 'save', id: editingId, replacedSectionId: sectionToReplace?.id,
-  rule: draft(sectionToReplace?.enabled ?? selected()?.enabled ?? false)
-}));
+$('#save').addEventListener('click', () => {
+  void request({
+    type: editingId ? 'replace-scope' : 'save', id: editingId, replacedSectionId: sectionToReplace?.id,
+    rule: draft(sectionToReplace?.enabled ?? selected()?.enabled ?? false)
+  });
+});
 $('#cancel-edit')?.addEventListener('click', () => { editingId = undefined; showRule(); });
 $('#search')?.addEventListener('input', () => renderRules());
 async function saveListPreferences() {
@@ -1064,6 +1091,9 @@ function refreshDraftScope() {
   const rule = selected();
   if (rule) writeChoice($('#website-preset'), rule.preset ?? 'native');
   if (rule) showSeparatorEmphasis(rule);
+  if (rule || (displayedRule && !sectionToReplace)) {
+    $('#attenuate-intense-backgrounds').checked = (rule ?? ruleDefaults).attenuateIntenseBackgrounds === true;
+  }
   updateButton();
 }
 $('#address').addEventListener('input', () => {
@@ -1092,12 +1122,17 @@ $('#scope').addEventListener('change', event => {
   } else if (tab && isSuggested) {
     const scopeAddress = new URL(address.value);
     const tabAddress = new URL(tab.url);
-    const section = scopeAddress.host === tabAddress.host ? tabAddress : scopeAddress;
+    const inherited = inheritedPathExclusion(snapshot?.matching, tab.url);
+    const section = inherited || scopeAddress.host === tabAddress.host ? tabAddress : scopeAddress;
     section.pathname = tabAddress.pathname;
     section.search = '';
     section.hash = '';
     suggestedAddress = section.href;
     address.value = suggestedAddress;
+    if (inherited) {
+      $('#subpaths').checked = domainDefaultsFor('section').subpaths !== false;
+      for (const id of ['subdomains', 'regional', 'parent-domain']) $('#' + id).checked = false;
+    }
   }
   refreshDraftScope();
 });
@@ -1136,6 +1171,24 @@ $('#chromium-separators').addEventListener('change', event => {
     }
   }, isManager ? t('saving') : undefined);
 });
+$('#attenuate-intense-backgrounds').addEventListener('change', event => {
+  const input = event.target, rule = selected();
+  if (!rule || busy) return;
+  const attenuateIntenseBackgrounds = input.checked;
+  const hadFocus = document.activeElement === input;
+  void withBusy(async () => {
+    try {
+      const value = await send({ type: 'update', id: rule.id, patch: { attenuateIntenseBackgrounds } });
+      render(value);
+      if (isManager) notifyRule('ruleSaved');
+    } catch (error) {
+      input.checked = rule.attenuateIntenseBackgrounds === true;
+      throw error;
+    }
+  }, isManager ? t('saving') : undefined).finally(() => {
+    if (hadFocus && document.activeElement === document.body) input.focus({ preventScroll: true });
+  });
+});
 $('#subdomains').addEventListener('change', saveCheckboxChange);
 $('#subpaths').addEventListener('change', saveCheckboxChange);
 $('#regional').addEventListener('change', saveCheckboxChange);
@@ -1150,6 +1203,7 @@ $('#open-rule-defaults')?.addEventListener('click', () => {
   writeChoice($('#default-preset'), ruleDefaults.preset);
   const level = ruleDefaults.emphasizeSeparators;
   writeChoice($('#default-separators'), level === true ? 'medium' : level);
+  $('#default-attenuate-intense-backgrounds').checked = ruleDefaults.attenuateIntenseBackgrounds === true;
   for (const scope of ['website', 'section']) {
     const source = domainDefaultsFor(scope);
     for (const name of domainDefaultFields) {
@@ -1175,6 +1229,7 @@ defaultsForm?.addEventListener('submit', async event => {
     scope: readChoice($('#default-scope')),
     preset: readChoice($('#default-preset')),
     emphasizeSeparators: level === 'medium' ? true : level === 'off' ? false : level,
+    attenuateIntenseBackgrounds: $('#default-attenuate-intense-backgrounds').checked,
     domains
   };
   event.submitter.disabled = true;

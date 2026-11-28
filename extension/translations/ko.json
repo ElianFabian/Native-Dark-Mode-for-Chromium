@@ -94,6 +94,8 @@
   "ruleCount": "규칙 {total}개 중 {shown}개 표시.",
   "ruleSaved": "규칙이 저장되었습니다.",
   "excludeSubdomain": "이 하위 도메인 제외",
+  "excludePath": "이 경로 제외",
+  "excludePathHelp": "이 경로의 제외 설정을 저장합니다. 하위 경로 포함 설정에 따라 하위 경로에도 적용됩니다.",
   "sortRules": "규칙 정렬",
   "alphabetical": "이름순",
   "groupDomains": "도메인별 그룹화",
@@ -166,5 +168,7 @@
   "exportFullPrepared": "내보내기 준비 완료: 규칙 {rules}개, 휴지통 항목 {trash}개 및 규칙 기본값. 브라우저 다운로드를 확인하세요.",
   "importTrashSaved": "휴지통: {added}개 추가, {skipped}개 변경 없음.",
   "importDefaultsSaved": "규칙 기본값을 가져왔습니다.",
-  "errorBackupSection": "백업 항목이 잘못되었거나 사용할 수 없습니다."
+  "errorBackupSection": "백업 항목이 잘못되었거나 사용할 수 없습니다.",
+  "attenuateIntenseBackgrounds": "선명한 배경 어둡게",
+  "attenuateIntenseBackgroundsHelp": "시뮬레이션 네이티브 모드에서 넓은 영역을 차지하는 선명한 배경에 적용합니다."
 }

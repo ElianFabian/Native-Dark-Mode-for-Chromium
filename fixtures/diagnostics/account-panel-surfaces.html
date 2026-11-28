@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Account panel surface report</title>
+<style>
+  body { margin:24px; font:16px system-ui; background:#f1f3f4; color:#202124; }
+  .account-panel { width:min(400px,100%); padding:16px; border-radius:28px; background:#eef2f8; }
+  .rows { display:grid; gap:3px; }
+  .row, .manage { padding:12px 16px; background:#fff; border-radius:6px; }
+  .current { border-radius:24px 24px 6px 6px; }
+  .manage { border-radius:24px; display:block; margin-top:12px; }
+  a { color:inherit; }
+  .status { background:#dce2ee; border-radius:4px; padding:2px 5px; }
+  footer { margin-top:16px; text-align:center; }
+  #independent { margin-top:18px; background:#1a73e8; color:#fff; border:0; border-radius:16px; padding:8px 16px; }
+</style>
+<h1>Account panel surface report</h1>
+<p>The supplied HTML establishes row and action structure. The source paints, frame context, and interaction states remain unknown. The colors below are synthetic. No authenticated content is included.</p>
+<div class="account-panel">
+  <div class="rows">
+    <div class="row current"><strong>Active account</strong> <button aria-label="Collapse active account" aria-expanded="true">⌃</button></div>
+    <a class="row" href="#account-b">Available account</a>
+    <div class="row">Inactive account <span class="status">Signed out</span><div><button>Sign in</button> <button>Remove</button></div></div>
+    <a class="row" href="#add">Add another account</a>
+    <a class="row" href="#sign-out">Sign out of all accounts</a>
+  </div>
+  <a class="manage" href="#manage">Manage your account</a>
+  <a class="manage" href="#plan">View plans</a>
+  <footer><a href="#privacy">Privacy</a> · <a href="#terms">Terms</a></footer>
+</div>
+<button type="button" id="independent">Independent colored action</button>
+</html>

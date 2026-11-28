@@ -1,4 +1,4 @@
-import { CUSTOM_PRESETS, isSeparatorEmphasis, normalizeRule, normalizeRuleDefaults, palettePresets, ruleAddress } from './rules.js';
+import { CUSTOM_PRESETS, iconCdnOrigin, isSeparatorEmphasis, maxObservedIconCdns, normalizeRule, normalizeRuleDefaults, palettePresets, ruleAddress } from './rules.js';
 
 export const MAX_BACKUP_BYTES = 1024 * 1024;
 const MAX_BACKUP_RULES = 1000;
@@ -14,6 +14,10 @@ function validateRule(input, index, version) {
       (input.preset !== undefined && (version < 2 || !CUSTOM_PRESETS.includes(input.preset))) ||
       (input.emphasizeSeparators !== undefined && (version < 2 ||
         !isSeparatorEmphasis(input.emphasizeSeparators))) ||
+      (input.attenuateIntenseBackgrounds !== undefined && (version < 4 ||
+        typeof input.attenuateIntenseBackgrounds !== 'boolean')) ||
+      (input.observedIconCdns !== undefined && (version < 4 || !Array.isArray(input.observedIconCdns) ||
+        input.observedIconCdns.length > maxObservedIconCdns || !input.observedIconCdns.every(value => iconCdnOrigin(value)))) ||
       (input.paletteSeparatorEmphasis !== undefined && (version < 2 || !input.paletteSeparatorEmphasis ||
         typeof input.paletteSeparatorEmphasis !== 'object' || Array.isArray(input.paletteSeparatorEmphasis) ||
         Object.entries(input.paletteSeparatorEmphasis).some(([preset, level]) =>
@@ -26,7 +30,8 @@ function validateRule(input, index, version) {
     rule = normalizeRule({ url: ruleAddress(input), scope: 'section',
       enabled: input.enabled, includeSubdomains: input.includeSubdomains,
       includeRegionalDomains: input.includeRegionalDomains, preset: input.preset, includeSubpaths: input.includeSubpaths,
-      emphasizeSeparators: input.emphasizeSeparators, paletteSeparatorEmphasis: input.paletteSeparatorEmphasis });
+      emphasizeSeparators: input.emphasizeSeparators, paletteSeparatorEmphasis: input.paletteSeparatorEmphasis,
+      attenuateIntenseBackgrounds: input.attenuateIntenseBackgrounds, observedIconCdns: input.observedIconCdns });
   } catch { fail(); }
   const parsed = new URL(ruleAddress(input));
   if (parsed.host !== input.host.toLowerCase() || rule.path !== (input.path.replace(/\/+$/, '') || '/')) fail();
@@ -71,6 +76,7 @@ export function parseConfigurationBackup(text) {
     const value = document.ruleDefaults;
     if (!value || !['website', 'section'].includes(value.scope) ||
         !['native', ...CUSTOM_PRESETS].includes(value.preset) || !isSeparatorEmphasis(value.emphasizeSeparators) ||
+        (value.attenuateIntenseBackgrounds !== undefined && typeof value.attenuateIntenseBackgrounds !== 'boolean') ||
         !value.domains || ['website', 'section'].some(scope => {
           const domain = value.domains[scope];
           return !domain || ['subdomains', 'regional', 'parentDomain', ...(scope === 'section' ? ['subpaths'] : [])]
@@ -86,11 +92,13 @@ export function parseBackup(text) {
 }
 
 function backupRule({ host, path, enabled, includeSubdomains, includeRegionalDomains, includeSubpaths, createdAt, preset,
-  emphasizeSeparators }) {
+  emphasizeSeparators, attenuateIntenseBackgrounds, observedIconCdns }) {
   return { host, path, enabled, includeSubdomains,
     ...(includeSubpaths === false ? { includeSubpaths } : {}),
     ...(preset === undefined ? {} : { preset }),
     ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
+    ...(attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
+    ...(observedIconCdns?.length ? { observedIconCdns: [...observedIconCdns] } : {}),
     ...(createdAt === undefined ? {} : { createdAt }),
     ...(includeRegionalDomains ? { includeRegionalDomains: true } : {}) };
 }
@@ -98,7 +106,8 @@ function backupRule({ host, path, enabled, includeSubdomains, includeRegionalDom
 export function createBackup(rules, extras) {
   const document = {
     format: FORMAT,
-    version: extras ? 4 : rules.some(rule => rule.includeSubpaths === false) ? 3 :
+    version: extras || rules.some(rule => rule.attenuateIntenseBackgrounds === true || rule.observedIconCdns?.length) ? 4 :
+      rules.some(rule => rule.includeSubpaths === false) ? 3 :
       rules.some(rule => rule.preset !== undefined || rule.emphasizeSeparators) ? 2 : 1,
     rules: rules.map(backupRule)
   };

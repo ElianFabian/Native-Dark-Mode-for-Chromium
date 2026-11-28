@@ -111,6 +111,10 @@
                 <label><input type="radio" name="separator-emphasis" value="maximum"><span data-i18n="chromiumSeparatorsMaximum">Maximum</span></label>
               </div>
             </fieldset>
+            <label class="rule-paint-toggle">
+              <input id="attenuate-intense-backgrounds" class="toggle-switch" type="checkbox" role="switch">
+              <span data-i18n="attenuateIntenseBackgrounds">Dim intense backgrounds</span>
+            </label>
           </fieldset>
           <p class="note" id="scope-hint"></p>
           <div class="popup-row">
@@ -278,6 +282,13 @@
           <label><input type="radio" name="default-separators" value="maximum"><span data-i18n="chromiumSeparatorsMaximum">Maximum</span></label>
         </div>
       </fieldset>
+      <div class="rule-field">
+        <label class="rule-paint-toggle">
+          <input id="default-attenuate-intense-backgrounds" class="toggle-switch" type="checkbox" role="switch" aria-describedby="default-attenuation-help">
+          <span data-i18n="attenuateIntenseBackgrounds">Dim intense backgrounds</span>
+        </label>
+        <p id="default-attenuation-help" class="note" data-i18n="attenuateIntenseBackgroundsHelp">Applies to large areas of vivid color in Simulated Native.</p>
+      </div>
       <p id="rule-defaults-status" role="status"></p>
       <div class="import-actions">
         <button id="cancel-rule-defaults" type="button" data-i18n="cancel">Cancel</button>

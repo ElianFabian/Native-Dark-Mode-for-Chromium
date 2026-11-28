@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt">
+<meta charset="utf-8">
+<title>PrimeIT · login canvas reproduction</title>
+<script>
+  document.documentElement.dataset.canvas = new URLSearchParams(location.search).get('canvas') || 'body';
+</script>
+<style>
+  html { height:100%; }
+  body { margin:0; width:90%; height:90%; background:#62e81e; font:16px Arial,sans-serif; }
+  html[data-canvas="root"] { background:#62e81e; }
+  html[data-canvas="root"] body { background:transparent; }
+  html[data-canvas="separate"] { background:#202020; }
+  #scrim {
+    position:absolute; inset:0; opacity:.3;
+    background:#aaa url(site-assets/primeit-intranet-overlay.png) repeat-x;
+  }
+  #panel {
+    position:fixed; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+    box-sizing:border-box; width:300px; min-height:247px; padding:16px;
+    background:#fff url(site-assets/primeit-intranet-dialog.png) repeat-x;
+    color:#777;
+  }
+  #reference {
+    position:fixed; right:24px; top:24px; width:180px; padding:16px;
+    background:#fff url(login-striped-dialog-control.png) repeat-x; color:#222;
+  }
+  h4 { margin:0 0 16px; text-align:center; font-size:18px; font-weight:500; }
+  .recovery { color:#3c8dbc; }
+  label { display:block; margin:12px 0; }
+  button { background:#47a716; color:white; border:0; padding:8px 12px; }
+  #accent { width:16px; height:16px; display:inline-block; background:#62e81e; vertical-align:middle; }
+</style>
+<div id="scrim"></div>
+<section id="panel" role="dialog" aria-labelledby="heading">
+  <h4 id="heading">Bem-vindo à Intranet</h4>
+  <form>
+    <label>Email <input type="email"></label>
+    <label>Password <input type="password"></label>
+    <button id="submit" type="button">Login</button>
+    <span id="accent" aria-hidden="true"></span>
+  </form>
+  <a id="recovery" class="recovery" href="#panel">Esqueci-me da password</a>
+</section>
+<section id="reference" role="dialog" aria-label="Synthetic color stripe control">
+  <p>Authored stripe control</p>
+</section>
+</html>

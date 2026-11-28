@@ -1,4 +1,5 @@
 import { regionalBaseForHost, regionalDomain } from './domains.js';
+import { iconCdnPolicy } from './cdn-icon-resource.js';
 
 export const CUSTOM_PRESETS = ['soft', 'contrast', 'chromium'];
 
@@ -88,6 +89,8 @@ export function normalizeRule(input) {
   const selectedLevel = palettePresets.includes(input.preset) ? previousLevels?.[input.preset] : undefined;
   const emphasizeSeparators = [selectedLevel, input.emphasizeSeparators, previousLevels?.soft, previousLevels?.contrast]
     .find(level => level && isSeparatorEmphasis(level));
+  const cdnOrigin = iconCdnOrigin(input.iconCdnOrigin);
+  const observedIconCdns = normalizeObservedIconCdns(input.observedIconCdns);
   return {
     id: JSON.stringify(identity),
     host, path, includeSubdomains,
@@ -96,8 +99,29 @@ export function normalizeRule(input) {
     ...(regional?.subdomain ? { regionalSubdomain: regional.subdomain } : {}),
     enabled: Boolean(input.enabled),
     ...(CUSTOM_PRESETS.includes(input.preset) ? { preset: input.preset } : {}),
-    ...(emphasizeSeparators ? { emphasizeSeparators } : {})
+    ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
+    ...(input.attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
+    ...(cdnOrigin ? { iconCdnOrigin: cdnOrigin } : {}),
+    ...(observedIconCdns.length ? { observedIconCdns } : {})
   };
+}
+
+export function iconCdnOrigin(value) {
+  if (typeof value !== 'string' || value.length > 260) return undefined;
+  let url;
+  try { url = new URL(value.trim()); } catch { return undefined; }
+  if (url.protocol !== 'https:' || url.port || url.username || url.password ||
+      url.href !== url.origin + '/' ||
+      !/^(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z][a-z\d-]*$/i.test(url.hostname) ||
+      /\.(?:localhost|local|internal|test|onion)$/i.test(url.hostname)) return undefined;
+  return url.origin;
+}
+
+export const maxObservedIconCdns = 8;
+
+function normalizeObservedIconCdns(values) {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.slice(0, maxObservedIconCdns).map(iconCdnOrigin).filter(Boolean))];
 }
 
 export function matchingRule(rules, address) {
@@ -142,10 +166,22 @@ export function inheritedExclusion(rule, address) {
     includeSubpaths: rule.includeSubpaths });
 }
 
+export function inheritedPathExclusion(rule, address, includeSubpaths) {
+  if (!rule?.enabled || !matchingRule([rule], address)) return undefined;
+  const url = new URL(address);
+  if (url.username || url.password) return undefined;
+  const exclusion = normalizeRule({ url: address, scope: 'section', includeSubpaths, enabled: false,
+    preset: rule.preset, emphasizeSeparators: rule.emphasizeSeparators,
+    attenuateIntenseBackgrounds: rule.attenuateIntenseBackgrounds });
+  return exclusion.path.length > rule.path.length ? exclusion : undefined;
+}
+
 function normalizeStoredRule(stored) {
   const rule = normalizeRule({ url: ruleAddress(stored), scope: 'section', enabled: stored.enabled,
     includeSubdomains: stored.includeSubdomains, includeRegionalDomains: stored.includeRegionalDomains,
     preset: stored.preset, includeSubpaths: stored.includeSubpaths, emphasizeSeparators: stored.emphasizeSeparators,
+    iconCdnOrigin: stored.iconCdnOrigin, attenuateIntenseBackgrounds: stored.attenuateIntenseBackgrounds,
+    observedIconCdns: stored.observedIconCdns,
     paletteSeparatorEmphasis: stored.paletteSeparatorEmphasis });
   if (Number.isSafeInteger(stored.createdAt)) rule.createdAt = stored.createdAt;
   return rule;
@@ -163,6 +199,7 @@ export function normalizeRuleDefaults(input = {}) {
   }));
   return { scope: source.scope === 'section' ? 'section' : 'website',
     preset: CUSTOM_PRESETS.includes(source.preset) ? source.preset : 'native',
+    ...(source.attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
     emphasizeSeparators: isSeparatorEmphasis(source.emphasizeSeparators) ? source.emphasizeSeparators : false, domains };
 }
 
@@ -196,7 +233,7 @@ export class RuleManager {
 
   mutate(operation) {
     return this.enqueueMutation(async () => {
-      const rules = operation(await this.list());
+      const rules = await operation(await this.list());
       await this.api.storage.local.set({ rules });
       return rules;
     });
@@ -232,7 +269,13 @@ export class RuleManager {
       }
       const existing = rules.find(entry => entry.id === rule.id);
       const createdAt = existing ? existing.createdAt : section?.createdAt ?? Date.now();
-      const replacement = createdAt === undefined ? rule : { ...rule, createdAt };
+      const keepCdn = input.iconCdnOrigin === undefined && existing?.iconCdnOrigin;
+      const keepAttenuation = input.attenuateIntenseBackgrounds === undefined &&
+        (existing ?? section)?.attenuateIntenseBackgrounds;
+      const replacement = { ...rule, ...(keepCdn ? { iconCdnOrigin: keepCdn } : {}),
+        ...(existing?.observedIconCdns ? { observedIconCdns: existing.observedIconCdns } : {}),
+        ...(keepAttenuation ? { attenuateIntenseBackgrounds: true } : {}),
+        ...(createdAt === undefined ? {} : { createdAt }) };
       const remaining = rules.filter(entry => entry.id !== replacedSectionId);
       if (!existing) return [...remaining, replacement];
       return remaining.map(entry => entry.id === rule.id ? replacement : entry);
@@ -244,6 +287,19 @@ export class RuleManager {
     return this.mutate(rules => {
       const exclusion = url === expectedUrl && inheritedExclusion(matchingRule(rules, url), url);
       if (!exclusion) throw new Error('The tab no longer inherits a rule. Reopen the popup.');
+      return [...rules, { ...exclusion, createdAt: Date.now() }];
+    });
+  }
+
+  excludeInheritedPath(tabId, expectedUrl, expectedRuleId, includeSubpaths) {
+    return this.mutate(async rules => {
+      const { url, pendingUrl } = await this.api.tabs.get(tabId);
+      const current = url === expectedUrl && (!pendingUrl || pendingUrl === url) && matchingRule(rules, url);
+      const exclusion = current?.id === expectedRuleId && typeof includeSubpaths === 'boolean' &&
+        inheritedPathExclusion(current, url, includeSubpaths);
+      if (!exclusion || rules.some(rule => rule.id === exclusion.id)) {
+        throw new Error('The tab no longer inherits a rule. Reopen the popup.');
+      }
       return [...rules, { ...exclusion, createdAt: Date.now() }];
     });
   }
@@ -267,7 +323,27 @@ export class RuleManager {
         throw new Error('A rule already exists for this scope. Edit it from the saved list.');
       }
       return rules.map(rule => rule.id === id ? { ...target, enabled: current.enabled,
+        ...(target.id === current.id && input.iconCdnOrigin === undefined && current.iconCdnOrigin ?
+          { iconCdnOrigin: current.iconCdnOrigin } : {}),
+        ...(target.host === current.host && target.path === current.path && current.observedIconCdns ?
+          { observedIconCdns: current.observedIconCdns } : {}),
         ...(current.createdAt === undefined ? {} : { createdAt: current.createdAt }) } : rule);
+    });
+  }
+
+  noteIconCdn(tabId, address, value) {
+    const origin = iconCdnOrigin(value);
+    if (!origin) return;
+    return this.enqueueMutation(async () => {
+      const rules = await this.list();
+      const { url, pendingUrl } = await this.api.tabs.get(tabId);
+      if (url !== address || (pendingUrl && pendingUrl !== url) || new URL(url).origin === origin) return;
+      const rule = matchingRule(rules, url);
+      if (!rule?.enabled || !rule.preset) return;
+      const previous = rule.observedIconCdns ?? [];
+      if (previous.includes(origin) || previous.length >= maxObservedIconCdns) return;
+      const next = { ...rule, observedIconCdns: [...previous, origin] };
+      await this.api.storage.local.set({ rules: rules.map(entry => entry === rule ? next : entry) });
     });
   }
 
@@ -280,6 +356,11 @@ export class RuleManager {
       else if (patch.preset === 'native') delete next.preset;
       if (patch.emphasizeSeparators === false) delete next.emphasizeSeparators;
       else if (isSeparatorEmphasis(patch.emphasizeSeparators)) next.emphasizeSeparators = patch.emphasizeSeparators;
+      if (patch.attenuateIntenseBackgrounds === true) next.attenuateIntenseBackgrounds = true;
+      else if (patch.attenuateIntenseBackgrounds === false) delete next.attenuateIntenseBackgrounds;
+      const cdnOrigin = iconCdnOrigin(patch.iconCdnOrigin);
+      if (patch.iconCdnOrigin === '') delete next.iconCdnOrigin;
+      else if (cdnOrigin) next.iconCdnOrigin = cdnOrigin;
       return next;
     }));
   }
@@ -330,7 +411,9 @@ export class RuleManager {
     return this.controller.reconcile(tabId, async () => {
       const tab = await this.api.tabs.get(tabId);
       if (isExtensionStore(tab.pendingUrl ?? tab.url)) return undefined;
-      return matchingRule(await this.list(), tab.url ?? '');
+      const rule = matchingRule(await this.list(), tab.url ?? '');
+      const policy = iconCdnPolicy(rule, tab.url);
+      return policy && policy.origin !== rule.iconCdnOrigin ? { ...rule, iconCdnOrigin: policy.origin } : rule;
     }, !resume);
   }
 

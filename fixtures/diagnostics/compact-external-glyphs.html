@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Compact external glyphs and source surface contrast</title>
+<style>
+  html { background: lab(100 0 0); color: lab(2.75381 0 0); }
+  body { margin: 24px; background: lab(100 0 0); color: lab(2.75381 0 0); font: 16px system-ui; }
+  section { margin-bottom: 12px; }
+  a { text-decoration: none; color: inherit; }
+  .control, .sidebar a, .support a, .badge { display: flex; align-items: center; gap: 8px; }
+  .control { background: #f5f5f5; width: 185px; height: 40px; }
+  .category { width: 20px; height: 20px; }
+  .sidebar { display: flex; flex-direction: column; width: 48px; background: white; }
+  .sidebar a, .sidebar [role=button] { width: 48px; height: 44px; }
+  .sidebar a, .feedback { display: flex; justify-content: center; align-items: center; }
+  .search { position: relative; width: 100px; height: 28px; }
+  .search [role=button] { position: absolute; right: 0; }
+  .support { background: #faf9f5; color: #141413; padding: 8px; }
+  .support .icon { display: flex; width: 20px; height: 20px; }
+  .support button { width: 140px; height: 30px; border: 1px solid color(srgb .0824 .0824 .0776 / .5); background: color(srgb .0824 .0824 .0776 / .05); border-radius: 8px; }
+  .support button:focus-visible { outline: 2px solid #428aff; }
+  .installer { width: 525px; background: #f7f8f9; padding: 48px; border-radius: 20px; color: #4a4c51; }
+  .badge { align-items: normal; line-height: 34.4px; }
+  .badge p { margin: 0; }
+  .badge img { border-radius: 20px; vertical-align: middle; }
+  #dark-source { background-color: lab(13 0 0); color: lab(96 0 0); }
+  #eyebrow-backdrop { background: #f3f4f6; font: 17px/1.65 system-ui; padding: 16px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #5a6069;
+    background: #fff; padding: 6px 14px 6px 8px; border-radius: 999px; }
+  .eyebrow i { width: 8px; height: 8px; border-radius: 50%; margin-left: 4px;
+    background: conic-gradient(#4f7cff, #8e6bff, #e56bd6, #ff8a6b, #ffc56b, #45c4f0, #4f7cff); }
+  #eyebrow-matching { background-color: #f3f4f6; }
+</style>
+<h1 id="lab-text">Lab canvas and foreground</h1>
+<section aria-label="AliExpress compact controls">
+  <div id="category-host" class="control" role="button" tabindex="0" aria-label="Todas las categorías" aria-haspopup="menu" aria-expanded="false">
+    <img id="category" data-cdn class="category" src="site-assets/aliexpress-category.webp" alt="Todas las categorías">
+    <span>Todas las categorías</span>
+  </div>
+  <div class="search"><div role="button" tabindex="0" aria-label="Búsqueda por imagen">
+    <img id="search" data-cdn src="site-assets/aliexpress-search.webp" alt="" aria-hidden="true" width="24" height="24">
+  </div><canvas hidden></canvas></div>
+  <div class="sidebar">
+    <div><a href="#extension" aria-label="Extensión"><div><img id="extension" data-cdn src="site-assets/aliexpress-extension.webp" alt="" aria-hidden="true" width="24" height="24"></div></a></div>
+    <div><a href="#radar" aria-label="Radar"><div><img id="radar" data-cdn src="site-assets/aliexpress-radar.webp" alt="" aria-hidden="true" width="24" height="24"></div></a></div>
+    <div><a href="#coupons" aria-label="Cupones"><div><img id="coupons" data-cdn src="site-assets/aliexpress-coupons.webp" alt="" aria-hidden="true" width="24" height="24"></div></a></div>
+    <div role="button" tabindex="0" aria-label="Enviar comentarios"><div class="feedback"><div><img id="feedback" data-cdn src="site-assets/aliexpress-feedback.webp" alt="" aria-hidden="true" width="24" height="24"></div></div></div>
+  </div>
+</section>
+<section class="support" aria-label="Claude Help Center controls">
+  <a href="#collection"><span class="icon" aria-hidden="true"><img id="collection" data-cdn src="site-assets/claude-support-icon.svg" alt="" width="100%" height="100%" loading="lazy"></span><span>Claude</span></a>
+  <button id="search-frame" type="button" aria-label="Search docs (Ctrl K)" aria-haspopup="dialog"><span>Search</span> <kbd aria-hidden="true">Ctrl K</kbd></button>
+  <button id="disabled-frame" type="button" aria-haspopup="dialog" disabled>Search</button>
+</section>
+<section class="installer" aria-label="Anaconda installer">
+  <div><div class="badge">
+    <div><div><img id="flask" src="site-assets/anaconda-flask.svg" width="16" height="16" alt=""></div></div>
+    <div><div><p><strong>BETA INSTALLERS</strong></p></div></div>
+  </div></div>
+</section>
+<section aria-label="Synthetic preservation controls">
+  <div role="button" aria-label="Disabled action" aria-disabled="true"><img id="disabled" data-cdn src="site-assets/aliexpress-search.webp" alt="" aria-hidden="true" width="24" height="24"></div>
+  <div role="button" aria-label="Multicolor action"><img id="mixed" data-cdn src="compact-multicolor.svg" alt="" aria-hidden="true" width="24" height="24"></div>
+  <img id="unpaired" data-cdn src="site-assets/aliexpress-search.webp" alt="" aria-hidden="true" width="24" height="24">
+  <div id="dark-source">Authored dark Lab background</div>
+</section>
+<section id="eyebrow-backdrop" aria-label="Twoyi compact label">
+  <span id="eyebrow" class="eyebrow"><i id="eyebrow-dot"></i>iOS and Android · free download</span>
+  <span id="eyebrow-matching" class="eyebrow"><i></i>Matching source background</span>
+</section>
+<script type="module">
+  // An ordinary cross-origin img request taints canvas even with the CORS
+  // response header. The renderer must re-read the bytes with CORS.
+  for (const img of document.querySelectorAll('[data-cdn]')) {
+    const url = new URL(img.src);
+    url.hostname = 'localhost';
+    url.pathname = url.pathname.replace('/fixtures/', '/cors/');
+    img.src = url.href;
+  }
+  await Promise.all([...document.images].map(img => img.decode()));
+  document.documentElement.dataset.fixtureReady = 'yes';
+</script>
+</html>

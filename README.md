@@ -6,7 +6,7 @@
 
 Use Chromium's built-in dark mode on the websites and sections you choose. Save a rule once and the extension applies it when you return.
 
-**Version 0.13.2** reduces repeated work during scrolling and viewport refreshes in Simulated Native. [Release notes](docs/RELEASE-0.13.2.md)
+**Version 0.14.0** adds direct path exclusions and optional dimming for vivid backgrounds, and improves contrast for icons and interactive surfaces. [Release notes](docs/RELEASE-0.14.0.md)
 
 This project was built with AI assistance using OpenAI Codex.
 
@@ -63,6 +63,8 @@ On protected extension stores, internal browser or extension pages, and detected
 
 **Simulated Native** softens bright decorative separators by default. Use **Emphasize separators** to choose Off, Very low, Low, Medium, High, or Maximum. Higher levels strengthen eligible separators, card edges, and compact icon controls without resizing them. Eligible uniform colored frames keep their adapted Off color and gain visual stroke weight inward, preserving selection/status colors and existing soft shadows. Off adds no optional edge, but keeps the theme’s normal borders and contrast repairs. The rule shares this level across **Simulated Native**, **Soft dark**, and **High contrast** for the website or section it covers and includes it in backups.
 
+In **Simulated Native**, enable **Dim intense backgrounds** below the theme choices in the popup or rule manager to tone down large, vividly colored backgrounds. It starts off. **Rule defaults** can opt new rules in, and backups retain the setting.
+
 In the rule manager, open **Rule defaults** to choose the theme, separator level, scope, and domain switches for new rules. Entire website and Path section keep separate domain settings. Path section also lets you choose whether to include subpaths. Existing rules keep their settings. The parent-domain and regional-domain switches apply where the address supports them.
 
 For an existing scope, theme, separator level, and supported scope-switch changes save immediately. Editing the address or changing between website and path scope still requires a save action. **Save settings** saves the scope and theme without changing an existing rule's enabled state. A new rule saved this way starts disabled. In the popup, switching a saved section to **Entire website** and saving replaces that section with the website rule.
@@ -81,7 +83,7 @@ The trash icon beside **Save settings** shows the selected saved rule for the cu
 
 More specific paths take priority. At the same path, a rule for a single domain takes priority over a regional pattern. Regional patterns match names across suffixes. When a page inherits an enabled rule, the popup can offer an exclusion for the current hostname and inherited path. Excluding `amazon.es` also excludes `www.amazon.es`.
 
-To exclude a path from an enabled site or section, enter the more specific URL, choose **Path section**, and use **Save settings** to create a disabled rule. For example, a disabled rule for `example.com/blog/private` excludes that path and its descendants from an enabled rule for `example.com/blog`. If a rule for the exact path is already enabled, disable it from the list.
+To exclude the current path from an enabled site or section, choose **Path section** in the popup, set **Include subpaths**, and select **Exclude this path**. You can also create a disabled rule for another path with **Save settings**. A saved rule for the exact path can be disabled directly.
 
 **Manage rules** opens a full tab where you can search and sort by name or date added, in either direction. **Group by domain** shows collapsible groups with an **Expand all / Collapse all** button. Dates are shown for rules with a saved creation date.
 
@@ -107,7 +109,9 @@ The [Manifest V3 extension](extension/manifest.json) has a popup, a full-page ru
 2. For an enabled native rule, the [controller](extension/controller.js) attaches through `chrome.debugger` and sends `Emulation.setAutoDarkModeOverride` with `enabled: true`. Chromium handles rendering and images. The custom themes use a [content script](extension/website-theme.js) that applies reversible style overrides in each eligible frame and requires no debugger session.
 3. When a rule stops matching or is disabled, the controller clears its override and releases the connection. If the user cancels the debugging session, automatic activation pauses for that tab. Use **Enable and save** to resume it.
 
-The extension uses `debugger` for native emulation, HTTP and HTTPS site access to match URLs and apply custom themes, `scripting` to apply custom themes in tabs that were already open, and `storage` to keep rules on the device. There is no telemetry or analytics service. Custom themes may read image and SVG resources referenced by the page to analyze contrast. Cross-origin reads use CORS without credentials; same-origin reads can use the page’s existing session. Requests are bounded and results are cached. Resource servers can still observe those requests. Unreadable or unsupported resources keep conservative fallback behavior.
+The extension uses `debugger` for native emulation, HTTP and HTTPS site access to match URLs and apply custom themes, `scripting` to apply custom themes in tabs that were already open, and `storage` to keep rules on the device. There is no telemetry or analytics service. Custom themes may read image and SVG resources referenced by the page to analyze contrast. Cross-origin reads use CORS without credentials by default. Same-origin reads can use the page’s existing session. Requests are bounded and results are cached. Resource servers can still observe those requests.
+
+Custom themes detect external icon origins after verifying eligible icons. Version 4 backups include these origins with the corresponding rules. When the page’s CORS policy blocks an icon read, the worker can retry the explicitly supported public Claude Help and VRChat paths. Exported origins are observations, and the worker applies its own rules to each request.
 
 Custom themes share scheduling, contrast measurement, SVG and background-glyph repairs, image-overlay analysis, optional edges, and cleanup. They can style open shadow roots and closed roots exposed by Chromium's extension API; inaccessible roots and protected frames remain outside their control. They inspect solid and translucent surfaces, decorative gradients and SVGs, sprites, masks, placeholders, and interaction states. Photos, multicolor artwork, and original icon geometry are preserved where the classifier can distinguish them reliably. Some transparent or monochrome static artwork can receive a local backing or tint after bounded analysis; ambiguous or unreadable resources are skipped.
 

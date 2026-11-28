@@ -342,5 +342,165 @@
     "sha256": "e6c8b93c6ae409fb5312616544e295ef2eae08ae2aab8567619d68eb9bb14a66",
     "retrieved": "2026-11-12",
     "provenance": "Original decoded 139x18 embedded SVG from the public body.rufus-cl-alexa-plus closed navigation avatar rule. Visible para-compras lettering is vector paths; the adjacent HTML caption is display:none. Fixture preserves data-URI delivery, 131x18 contain host and the original gradient."
+  },
+  {
+    "file": "anaconda-flask.svg",
+    "url": "https://www.anaconda.com/wp-content/uploads/2026/10/fa-flask-1.svg",
+    "bytes": 783,
+    "sha256": "8dfeba4645bcadc98253e56608bedca618c2faabb2ff27d29e70d4d0b1874d27",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "claude-support-icon.svg",
+    "url": "https://downloads.intercomcdn.com/i/hc/icons/v3/lupk8zyo/938300/973c6ca7d4e976daf15ed134dd98/141413.svg",
+    "bytes": 440,
+    "sha256": "e66d019aeb75c6d3974a7cede2f91f56437bc86edefd68271c44ec4747c7805b",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "aliexpress-category.webp",
+    "url": "https://ae-pic-a1.aliexpress-media.com/kf/S614d9c5806924b2e8f97e8dbea3442b5Y.png",
+    "bytes": 182,
+    "sha256": "f73a478733b033077e6c96ff256346a7b490c7f73fd01bdfb8757846c41fb922",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "aliexpress-extension.webp",
+    "url": "https://ae-pic-a1.aliexpress-media.com/kf/Se0104ccc8eba48aea520d1c5ad3b8000D.png",
+    "bytes": 366,
+    "sha256": "9dc91abc3b1f7c173e0af0ff5d81a21ad633dab23a44d434bf5414f484f9369c",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "aliexpress-radar.webp",
+    "url": "https://ae-pic-a1.aliexpress-media.com/kf/S3e732596725d476196925416cdfe8da8W.png",
+    "bytes": 550,
+    "sha256": "82ffd4fe13626a1eb730af5e1397f7b601c57590db532d3d2aa6e4324f6d2d4b",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "aliexpress-coupons.webp",
+    "url": "https://ae-pic-a1.aliexpress-media.com/kf/Seb2296f17f5747a8891d42013acdab67B.png",
+    "bytes": 292,
+    "sha256": "0890953e034896ec499d4cbe9eda3f6a148a37c2e5534f8c2755d84900df9ea5",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "aliexpress-feedback.webp",
+    "url": "https://ae-pic-a1.aliexpress-media.com/kf/Sbb35f8cd05b848aaa92def9ef9ebce96b/48x49.png",
+    "bytes": 318,
+    "sha256": "1f385aa4c8359330634aa760762331a4f81246da83be2b7afd643f63937f33cc",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "aliexpress-search.webp",
+    "url": "https://ae-pic-a1.aliexpress-media.com/kf/Sf683a50b80cc4690a747a857f150abc8p/48x48.png",
+    "bytes": 364,
+    "sha256": "c9fd0a3934a84325f32bb5ce0f0eb7b1e4c8467d5f90ff1eb31e755fd94d179e",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "aliexpress-wordmark.webp",
+    "url": "https://ae-pic-a1.aliexpress-media.com/kf/Sb900db0ad7604a83b297a51d9222905bm/624x160.png",
+    "bytes": 4930,
+    "sha256": "92cfa30ab03804d847eaf24533042f8419dce5a1214bee4d2a903dd158f35aff",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "apiiro-github.png",
+    "url": "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6991bfdc25eeb87584b7bd76/43d9f5f2d_image.png",
+    "bytes": 7875,
+    "sha256": "185af65ccab003654111e430733847b7ff3be0d58ef805f8ab602206d3849f77",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "voicechanger-female.webp",
+    "url": "https://www.voicechanger.co/female64.webp",
+    "bytes": 1716,
+    "sha256": "04d12e36519283598d576e699856ba3489954c054429c1e9750ef9d8ba138fd1",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-28"
+  },
+  {
+    "file": "voicechanger-whisper.webp",
+    "url": "https://www.voicechanger.co/whisper64.webp",
+    "bytes": 291184,
+    "sha256": "86547ec3fd9139b3f9f95091078f08edb21f4aec3a539ff7183c798c98772e9d",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "vrchat-plus.png",
+    "url": "https://static1.squarespace.com/static/5f0770791aaf57311515b23d/t/67eb19c673285a70596d0a9e/1743460806510/VRCPlus_BadgeText_v2.png",
+    "bytes": 3990,
+    "sha256": "1b7fe569ef9d64f6559e4082da026b1862a32be832a793c44b772722183c61c5",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "apiiro-hero.png",
+    "url": "https://apiiro.com/images/public/6991bfdc25eeb87584b7bd76/390da77dc_hero-section2.png",
+    "bytes": 1342043,
+    "sha256": "f0fa0e999951acedf7ef38f7d11765306df771a98094b17eb5345f3dfd5da2d3",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "claude-support-lightning.svg",
+    "url": "https://downloads.intercomcdn.com/i/hc/icons/v3/lupk8zyo/938301/38ac2cf80abb9aeb3af2b9bef14b/141413.svg",
+    "bytes": 375,
+    "sha256": "f5f74ee3fa7e197edecbf951dd373c825a4b11bb93ef6cc5269830fedbe8689e",
+    "provenance": "Reporter copy, byte-for-byte match to the public asset",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "primeit-icons.svg",
+    "url": "https://www.primeit.es/legacy/imgs/icons-elements.svg",
+    "bytes": 3425,
+    "sha256": "b11463297c651f5dc4e7dd9df82997d21da52acdc4cfe1efb88b0f63c8686f52",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "anaconda-home-hero.svg",
+    "url": "https://www.anaconda.com/wp-content/uploads/2026/09/home-hero-bg.svg",
+    "bytes": 7349,
+    "sha256": "c94fc80bfcd81bf6c821fe2633708774bb48e4878a875c8fde09b4af72c5a5b4",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "apiiro-sidebar-mark.svg",
+    "url": "https://apiiro.com/images/public/6991bfdc25eeb87584b7bd76/4c929ea91_Group11274.svg",
+    "bytes": 3347,
+    "sha256": "a3eb1ab0779a5706d61586fefd9bb64cf2875cedaca87edd4bc1ee3dc8595b12",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-26"
+  },
+  {
+    "file": "primeit-intranet-dialog.png",
+    "url": "https://intranet.primeit.pt/js/version2/jqueryui/css/custom-theme/images/ui-bg_glass_75_ffffff_1x400.png",
+    "bytes": 107,
+    "sha256": "2f5ecbbd2965ce36b5b47226f59485bd4fbdf038c460b082a2cdb6dcec01ff4d",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-28"
+  },
+  {
+    "file": "primeit-intranet-overlay.png",
+    "url": "https://intranet.primeit.pt/js/version2/jqueryui/css/custom-theme/images/ui-bg_flat_0_aaaaaa_40x100.png",
+    "bytes": 180,
+    "sha256": "9a8492a580bf85d3e98ae8861fbd45567e5a1f83eeafcf9574da0399d5f602ab",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-11-28"
   }
 ]

@@ -32,12 +32,16 @@ export class DarkModeController {
       const rule = await resolveRule();
       const preset = rule?.enabled ? rule.preset : undefined;
       if (preset) {
-        const { emphasizeSeparators } = rule;
-        const settings = { preset, ...(emphasizeSeparators ? { emphasizeSeparators } : {}) };
+        const { emphasizeSeparators, iconCdnOrigin } = rule;
+        const attenuation = preset === 'chromium' && rule.attenuateIntenseBackgrounds === true;
+        const settings = { preset, ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
+          ...(attenuation ? { attenuateIntenseBackgrounds: true } : {}),
+          ...(iconCdnOrigin ? { iconCdnOrigin } : {}) };
         if (state.enabled && !state.preset) {
           return this.applyNative(tabId, false, state, settings);
         }
-        const next = state.preset === preset && state.emphasizeSeparators === settings.emphasizeSeparators
+        const next = state.preset === preset && state.emphasizeSeparators === settings.emphasizeSeparators &&
+          state.iconCdnOrigin === iconCdnOrigin && state.attenuateIntenseBackgrounds === settings.attenuateIntenseBackgrounds
           ? state : await this.write(tabId, { enabled: true, ...settings });
         try { await this.sendPreset(tabId, settings); }
         catch (error) {
@@ -62,15 +66,18 @@ export class DarkModeController {
   }
 
   async sendPreset(tabId, settings = {}, immediate = false) {
-    const { preset, emphasizeSeparators } = settings;
+    const { preset, emphasizeSeparators, iconCdnOrigin, attenuateIntenseBackgrounds } = settings;
     // A tab can still have the content script from before the extension reload.
     // Older scripts accept v3 but treat unrecognized presets as disabled.
     const message = { type: preset === 'chromium' || immediate ? 'apply-website-preset-v4' : 'apply-website-preset-v3',
-      preset, ...(emphasizeSeparators ? { emphasizeSeparators } : {}), ...(immediate ? { immediate: true } : {}) };
+      preset, ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
+      ...(attenuateIntenseBackgrounds ? { attenuateIntenseBackgrounds } : {}),
+      ...(immediate ? { immediate: true } : {}) };
     if (preset) {
+      const topMessage = { ...message, iconCdnOrigin: iconCdnOrigin ?? null };
       let applied;
       try {
-        applied = await this.api.tabs.sendMessage(tabId, message, { frameId: 0 });
+        applied = await this.api.tabs.sendMessage(tabId, topMessage, { frameId: 0 });
       } catch (error) {
         if (!this.isMissingReceiver(error)) throw error;
       }
@@ -84,7 +91,7 @@ export class DarkModeController {
           // A restricted child frame can prevent injection into the entire tab.
           await this.api.scripting.executeScript({ target, files: ['chromium-colors.js', 'image-contrast.js', 'website-theme.js'] });
         }
-        applied = await this.api.tabs.sendMessage(tabId, message, { frameId: 0 });
+        applied = await this.api.tabs.sendMessage(tabId, topMessage, { frameId: 0 });
       }
       if (applied !== true) throw new Error('Website theme could not be applied to the page.');
     }

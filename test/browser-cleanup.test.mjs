@@ -40,6 +40,26 @@ test('locked profile cannot be recorded as complete or let a repetition aggregat
   assert.equal(report.attempts[0].cleanupDetails.profile.status, 'incomplete');
 });
 
+test('owned browser can report a graceful exit before cleanup needs to terminate it', async () => {
+  const child = browserChild();
+  let terminated = false;
+  child.kill = () => { terminated = true; };
+  const close = createBrowserCloser({ child, profile, requestExit: () => {
+    child.exitCode = 0;
+    child.emit('exit', 0, null);
+  }, removeProfile: async () => assert.equal(child.exitCode, 0) });
+  assert.equal((await close()).status, 'complete');
+  assert.equal(terminated, false);
+});
+
+test('unavailable graceful close falls back to the owned process handle', async () => {
+  const child = browserChild();
+  const close = createBrowserCloser({ child, profile,
+    requestExit: async () => { throw Error('Browser connection unavailable'); },
+    removeProfile: async () => assert.equal(child.signalCode, 'SIGTERM') });
+  assert.equal((await close()).status, 'complete');
+});
+
 test('unconfirmed browser exit retains its profile and bounds the wait', async () => {
   let removed = false;
   const child = browserChild(false);

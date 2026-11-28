@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Pending public paint reports</title>
+<style>
+  .wordmark { display:block; width:156px; height:40px;
+    background: white url("site-assets/aliexpress-wordmark.webp") left top / 156px 40px no-repeat; }
+</style>
+<h1>Pending public paint reports</h1>
+<p>This page retains incident evidence and gaps. It does not reproduce the original visuals.</p>
+<dl>
+  <dt>AliExpress header wordmark</dt>
+  <dd>The anchor paints an external background at 156 × 40 CSS pixels. The original artwork preview below uses the measured background sizing and an illustrative white backing.</dd>
+  <dd><span class="wordmark" role="img" aria-label="Original AliExpress wordmark artwork"></span></dd>
+  <dt>Apiiro repository chip and hero</dt>
+  <dd>The supplied state shows a dark GitHub image in a formerly white chip and light text on a bright green-to-white background. The anonymous page captured separately did not contain the reported chip or hero. Rendered image pixels, original hero layers, and the element responsible for the backdrop are still needed.</dd>
+  <dd><img src="site-assets/apiiro-github.png" width="16" height="16" alt="Original GitHub chip image"></dd>
+  <dt>Apiiro fixed navigation rail</dt>
+  <dd>The supplied structure uses inline SVGs with inherited strokes and fills in transparent links and buttons. Some buttons have a layout-transparent wrapper. The supplied screenshot shows these controls over a bright decorative layer. The excerpts below record the source paths only. Their authored backdrop and live hover and scroll states remain pending.</dd>
+  <dd><a href="#rail" aria-label="Home excerpt"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+    <div style="display:contents"><button type="button" aria-label="Mixed stroke and fill excerpt"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"></circle><path d="M13 7L8.5 13H12L11 17L15.5 11H12L13 7Z" fill="currentColor"></path></svg></button></div>
+  </dd>
+  <dt>VRChat generated Jump in icon</dt>
+  <dd>The public action has an empty i with a generated private-use font glyph. Source white and adapted black glyph inks were measured over the same cyan fill. The icon and label need a joint contrast check across hover and keyboard focus.</dd>
+</dl>
+</html>

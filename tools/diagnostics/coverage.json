@@ -1,10 +1,185 @@
 [
   {
+    "id": "sticky-navigation-surface-separation",
+    "symptom": "A translucent sticky site header merges with the dark page canvas",
+    "status": "partial",
+    "cases": ["tintype-sticky-header"],
+    "evidence": "Reporter samples show RGB(26,26,26) over RGB(18,18,18) in Native and RGB(18,18,18) on both surfaces in Simulated Native. Isolated Brave measured the candidate header at RGB(26,26,26) before and after scrolling public Tintype. The local fixture also checks a section-scoped sticky navigation with the original dark conversion."
+  },
+  {
+    "id": "tintype-sticky-header-near-white-oklab",
+    "symptom": "A translucent sticky header stays pale while its wordmark and navigation change ink",
+    "status": "partial",
+    "cases": ["tintype-sticky-header"],
+    "evidence": "Public Tintype serializes its 85% white fill as oklab(0.999994 0.0000455678 0.0000200868 / 0.85). The inverse matrix yields a 0.000296 linear-sRGB red overshoot, beyond the former tolerance. Isolated Brave reproduced the pale header at rest and on scroll. The local fixture retains the computed fill, sticky positioning, blur, inherited SVG stroke and navigation ink with reduced surrounding content."
+  },
+  {
+    "id": "primeit-job-title-unexpected-backing",
+    "symptom": "A dark rectangle appears behind the heading on the toned job hero",
+    "status": "pending",
+    "cases": ["primeit-menu-area"],
+    "evidence": "Reporter screenshot contains an RGB(18,18,18) title-width rectangle on RGB(39,69,25). At 1.25 device scale factor in isolated Brave, original and themed heading styles and both generated layers remained transparent. The local heading matches the block structure and authored transparent fill. The state producing the reporter's rectangle is still unknown."
+  },
+  {
+    "id": "primeit-filled-navigation-toggle-ink",
+    "symptom": "A filled menu toggle uses the contrast of the surface behind it",
+    "status": "partial",
+    "cases": ["primeit-menu-area"],
+    "evidence": "The public 90 by 44 toggle has an opaque #54e50d fill and dark neutral bars, while the full hero is adapted to #274519. The local fixture pairs this button with transparent toggle geometry and measures each glyph against its own effective backing."
+  },
+  {
+    "id": "google-account-panel-mixed-surfaces",
+    "symptom": "Account chooser rows and actions alternate between startling white and dark fills",
+    "status": "pending",
+    "cases": ["account-panel-surfaces"],
+    "evidence": "The reporter still sees the mismatch. Screenshot and authenticated DOM fragment show the affected panel structure, renderer markers and inconsistent fills. The public thread in an anonymous session does not expose the account state. Source and applied computed paints, generated layers, and the frame context remain missing. The checked-in specimen is anonymized and uses synthetic colors."
+  },
+  {
+    "id": "dialog-repeated-fill-strip",
+    "symptom": "A repeated near-white PNG conceals a converted dialog fill",
+    "status": "partial",
+    "cases": ["primeit-intranet-canvas"],
+    "evidence": "The public sign-in has an opaque white role=dialog and a same-origin 1x400 opaque PNG repeated horizontally. Its pixels are #fefefe or #ffffff. Before repair, Brave measured #121212 for the Simulated Native CSS fill and #fefefe on screen. The local fixture retains that asset and equivalent dialog semantics with reduced contents, and includes a separate same-size PNG with a colored stripe."
+  },
+  {
+    "id": "large-saturated-login-canvas",
+    "symptom": "A saturated body background fills the login canvas beyond its layout box",
+    "status": "partial",
+    "cases": ["primeit-intranet-canvas"],
+    "evidence": "The public sign-in uses a transparent HTML root, an opaque #62e81e body at 90% width and height, and a separate 30% opacity full-screen texture. The local fixture retains those paints and textures with reduced sign-in content. It also covers a colored root and a body whose color does not propagate because the root has its own fill."
+  },
+  {
+    "id": "large-saturated-menu-surface",
+    "symptom": "A saturated accent fills a full-screen navigation surface",
+    "status": "partial",
+    "cases": ["primeit-menu-area"],
+    "evidence": "Live PrimeIT uses the opaque #54e50d fill over a 1500 by 900 CSS pixel fixed nav. Simulated Native now tones it to #274519 and adjusts descendant ink using the same projected color. The local check compares the first visible sample, resized panel, menu toggle and small control."
+  },
+  {
+    "id": "large-saturated-hero-surface",
+    "symptom": "A saturated accent fills a nearly full-screen job hero",
+    "status": "partial",
+    "cases": ["primeit-menu-area"],
+    "evidence": "Live PrimeIT job hero is a first-content header with a solid #54e50d fill and a 1485 by 810 CSS pixel box in a 1500 by 900 viewport. Isolated Brave confirms #274519 with light heading and metadata ink in Simulated Native. The local case retains the semantic header and 90vh sizing with reduced contents."
+  },
+  {
+    "id": "small-neutral-webp-button-icon",
+    "symptom": "A dark compact WebP icon stays dark on a converted rounded action tile",
+    "status": "partial",
+    "cases": ["widget-icon-contrast"],
+    "evidence": "Original 64 by 68 Voicechanger Female WebP retains its rounded wrapper and 20px rendering. Near-opaque pixels are almost neutral but have an observed 19 through 41 channel range. Isolated Brave verified the filter on the public page. A colored WebP in the same tile geometry is a synthetic preservation control."
+  },
+  {
+    "id": "pointer-card-hover-and-svg",
+    "symptom": "A pointer card header flashes light on hover and its metadata icons and chevron have low contrast",
+    "status": "partial",
+    "cases": ["primeit-job-card"],
+    "evidence": "PrimeIT desktop supplies a transparent header with a #fdfdfd hover fill over a white article, inherited #3c453c same-origin SVG symbol ink, and a #54e50d hovered chevron. The local fixture retains those paints, sprite and interaction structure, with a noninteractive control. Isolated Brave on the live page measured #212121 on hover, #c3cec3 on both symbol fills and the resting chevron, and the original #54e50d on the hovered chevron."
+  },
+  {
+    "id": "clipped-sidebar-mark",
+    "symptom": "A clipped monochrome sidebar mark disappears on converted artwork",
+    "status": "partial",
+    "cases": ["fixed-artwork-hero"],
+    "evidence": "Original Apiiro SVG is a single ink over transparency. The reported named button clips a 98px-wide rendering to 27.61 by 28 CSS pixels. Local Brave checks the icon against the overlaid hero and preserves a synthetic multicolor asset with additional colors outside the clip. Full-site verification remains open."
+  },
+  {
+    "id": "side-illustration",
+    "symptom": "A side illustration is dimmed as though it were behind the hero text",
+    "status": "partial",
+    "cases": ["side-illustration"],
+    "evidence": "Public desktop Anaconda uses its original 759x953 SVG on an absolute generated layer starting 17px beyond the content box. Isolated Brave reports brightness(0.18) before the correction and none after at Simulated Native Off. The local fixture preserves delivery, stacking, clip geometry and the original asset, with a synthetic overlapping control and a resize check."
+  },
+  {
+    "id": "compact-chip-image-contrast",
+    "symptom": "A small black image disappears inside a converted chip",
+    "status": "partial",
+    "cases": ["fixed-artwork-hero"],
+    "evidence": "Regular public browser verifies the 16px GitHub image in a rounded light row. The public CDN PNG recolors in the reduced Brave reproduction at activation and after replacing an already themed chip image. Local controls keep multicolor and unreadable images unchanged; the full live themed page remains unverified."
+  },
+  {
+    "id": "disclosure-nav-ink-and-hidden-wordmark-label",
+    "symptom": "Nested menu labels and a background-only nav wordmark lose contrast",
+    "status": "partial",
+    "cases": ["widget-icon-contrast"],
+    "evidence": "VRChat source uses black text for disclosure spans and adjacent links. VRC+ renders a transparent black PNG as a contained 78x33.6 background with offscreen text. The CDN worker received the pinned PNG on the live page, which also has a shared branding ancestor above the navigation. The fixture retains background delivery and compares that ancestor with visible link text and a named logo inside navigation."
+  },
+  {
+    "id": "filled-link-nested-svg-glyph",
+    "symptom": "A nested SVG stroke and its action label diverge on a bright control",
+    "status": "partial",
+    "cases": ["widget-icon-contrast"],
+    "evidence": "Isolated Brave on the public Anaconda homepage verifies matched rgb(12,12,12) SVG strokes and label in Simulated Native Off over the authored rgb(8,202,74) button. Local tests retain nested wrappers, currentColor, icon geometry and the vivid backing, with synthetic hover, focus, and independently colored controls."
+  },
+  {
+    "id": "filled-link-generated-font-glyph",
+    "symptom": "An inherited action font glyph flips polarity relative to its label",
+    "status": "partial",
+    "cases": ["widget-icon-contrast"],
+    "evidence": "Public VRChat Jump in icon is a private-use font character in ::before with authored white ink matching its label. The candidate preserves both white inks on rgb(32,128,146). Local checks use the original font at rest, hover and focus and preserve a link without the generated glyph."
+  },
+  {
+    "id": "widget-icon-and-unreadable-navigation",
+    "symptom": "Small card and navigation icons retain unreadable source ink after their backing darkens",
+    "status": "partial",
+    "cases": ["widget-icon-contrast"],
+    "evidence": "Voicechanger card strokes use Lab; its Whisper image is a 1920px static WebP shown at 20px inside a round action tile. Claude Help Center verifies icon recoloring locally with permitted CORS and no white tile when the proof is unavailable. Local disabled, mixed-image and already-dark controls check preservation."
+  },
+  {
+    "id": "translucent-oklab-surfaces",
+    "symptom": "Translucent OKLab surfaces stay light after the canvas darkens",
+    "status": "partial",
+    "cases": ["voicechooser-oklab"],
+    "evidence": "Wide public Voicechanger capture reproduces white OKLab header and panel with themed white foreground. The candidate projects RGB(18,18,18) with the source alpha of .8/.5/.7/.9 for the affected fills. Local Off/Maximum case checks composited pixels, retained blur, row selection and preservation."
+  },
+  {
+    "id": "fixed-rail-picture-backed-icons",
+    "symptom": "Fixed icon-only controls inherit light ink over bright hero art",
+    "status": "partial",
+    "cases": ["fixed-artwork-hero"],
+    "evidence": "Regular public browser confirms the Apiiro artwork sits in an empty fixed layer beneath independently stacked content. Reduced fixture retains the exact PNG, gradient and source inline SVG path and measures the displayed rail contrast. Full-site themed contrast is pending."
+  },
+  {
+    "id": "compact-external-glyphs",
+    "symptom": "Dark external control or badge icons stay dark when their source backing is converted",
+    "status": "partial",
+    "cases": ["compact-external-glyphs"],
+    "evidence": "Six public AliExpress images and the Anaconda flask received verified filters in isolated Brave. Claude Help Center's CDN remains unreadable via browser CORS; its original asset passes pixel checks with local CORS permission. Disabled, multicolor and unpaired controls are synthetic preservation probes."
+  },
+  {
+    "id": "translucent-dialog-button-frame",
+    "symptom": "Compact dialog trigger loses its translucent outline against the converted header",
+    "status": "partial",
+    "cases": ["compact-external-glyphs"],
+    "evidence": "Original Claude Help Center computed border and fill with source backing are reproduced in a reduced local context. Off and Maximum source captures keep identical dark authored border ink."
+  },
+  {
+    "id": "authored-lab-page-canvas",
+    "symptom": "A page authored with Lab colors remains light in Simulated Native",
+    "status": "partial",
+    "cases": ["compact-external-glyphs"],
+    "evidence": "Voicechanger public Brave comparison: body background lab(100 0 0) and foreground lab(2.75381 0 0) were unchanged before the patch. The candidate reports rgb(18, 18, 18) and rgb(255, 255, 255). Local fixture retains those authored literals and a dark authored control."
+  },
+  {
+    "id": "reported-wordmark-hero-badge",
+    "symptom": "Reported AliExpress wordmark loses separation",
+    "status": "pending",
+    "cases": ["reported-paint-followups"],
+    "evidence": "AliExpress external mixed-color background on a 156x40 anchor. This record has no asserted pass."
+  },
+  {
+    "id": "compact-label-surface-separation",
+    "symptom": "A compact filled label merges into its surrounding surface",
+    "status": "partial",
+    "cases": ["compact-external-glyphs"],
+    "evidence": "Twoyi source badge is white over rgb(243,244,246); before the repair both paints were rgb(35,35,37). Public candidate measures badge rgb(43,43,45) over rgb(35,35,37). Local Off/Maximum checks retain the gradient, geometry, and matching-fill preservation control."
+  },
+  {
     "id": "inline-motion-descendant-paint",
     "symptom": "Deferring classification during a track transition can expose stale descendant paint at first motion",
     "status": "partial",
     "cases": ["inline-motion-dependency"],
-    "evidence": "A checked-in synthetic track has a style-attribute-dependent swatch and an adjacent independent swatch. The standalone motion probe compares both directions at first motion and after queue drain in source and Simulated Native Off. The research-only deferral missed the dependent swatch on all four clicks. A separate anonymous storefront audit found repeatable first-motion computed foreground differences in both directions that converged after idle. Live pixel appearance and original-page selector dependencies remain unverified."
+    "evidence": "A checked-in synthetic track has a style-attribute-dependent swatch and an adjacent independent swatch. The standalone motion probe compares both directions at first motion and after queue drain in source and Simulated Native Off. The research-only deferral missed the dependent swatch on all four clicks. A separate anonymous storefront audit found repeatable first-motion computed foreground differences in both directions that converged after idle. Live pixel appearance and original-page selector dependencies remain unverified. The foreground=ancestor fixture variant and the standalone foreground comparison cover a generated side border, inherited ink and a disabled ancestor with stable label CSS."
   },
   {
     "id": "sampling-batch-inherited-ink",
@@ -118,13 +293,41 @@
     "evidence": "The source count has an authored pale fill, but its frame canvas is transparent. Root/body with no authored canvas retain transparency under a matching dark color-scheme. Explicitly backed frames retain canvas policy. Palette readiness uses an owned probe instead of assuming root fill must equal the palette base."
   },
   {
+    "id": "followup-scan-cssom",
+    "symptom": "A stylesheet rule can change an edge fill between consecutive document scans in the same generation",
+    "status": "partial",
+    "cases": ["signature-invalidation"],
+    "evidence": "The synthetic signature-invalidation?followup variant queues a follow-up while the outgoing document scan is active and checks an edge in the new generation. A CSSOM insertion changes the edge before the follow-up reaches it. The current signature detects the change and applies the new fill. The standalone check-followup-cssom probe asserts updated computed paint and an unchanged neighboring control in isolated Brave. Observed Amazon rule-key mismatches are aggregate evidence. Pixel correspondence with the real storefront remains unverified."
+  },
+  {
+    "id": "dense-lookahead-entering-fill",
+    "symptom": "A dense lookahead batch can delay the new fill of a tile while scrolling continues",
+    "status": "partial",
+    "cases": ["dynamic-catalogue"],
+    "evidence": "The denselookahead variant queues 960 painted elements beyond the visible region. The controlled filmstrip observed 31 stale stock frames across four trials after a CSSOM edit, with zero stale frames for the shorter lookahead. The first and following frame callbacks, far jump and settled paint agreed. Fixed-route presentation gaps and task time were similar, so the alternative remains in research. Amazon pixel confirmation remains pending."
+  },
+  {
+    "id": "first-wheel-entering-fill",
+    "symptom": "Postponing the background scan after a stylesheet edit can leave a newly exposed tile with its old fill",
+    "status": "partial",
+    "cases": ["dynamic-catalogue"],
+    "evidence": "The firstwheel fixture variant and standalone first-wheel-refresh benchmark compare a genuine stylesheet edit, an unchanged fixed control and a tile entering the viewport. A 50 ms research-only pause produced stale computed fill at the first and following frame samples. One current-policy trial also retained the previous fill into the following sample. Four subsequent 16-trial read-timing runs reproduced stale following-frame fill in two of eight profiled edited/themed trials and one of eight timing-disabled controls. All 48 no-edit or explicitly excluded trials passed. In the border shorthand experiment without per-function timers, the old fill persisted into the following sample in eight of 16 longhand trials and five of 16 shorthand trials. The revealtrace filmstrip confirmed stale pixels in presented compositor frames in 5/16 edited Simulated Native trials and 0/48 controls. The full pass excluded the already-sampled offscreen tile and scrolling retained its prior paint until idle inspection. Confirmed on the local synthetic case in isolated Brave on Windows, including a byte-identical renderer. The repair passed the automated jump beyond the lookahead, with zero viewport collections on the settled route. Two final byte-identical renderer runs found zero stale matched frames across eight edited Simulated Native trials and 24 controls. Original-site confirmation remains pending."
+  },
+  {
+    "id": "selector-scoped-refresh-cssom",
+    "symptom": "An independent label changes color during an apparently narrow stylesheet edit",
+    "status": "partial",
+    "cases": ["dynamic-catalogue"],
+    "evidence": "Synthetic firstwheel&scopeaudit variant. A page inserts a CSSOM rule for an independent label while changing a different style element's text. The research filter would skip that label. The production renderer updates it. The standalone scope audit replays eight settled states against the unmodified renderer and checks inheritance, generated borders and the independent label. First-frame pixels and original-site reproduction are unverified."
+  },
+  {
     "id": "dynamic-catalogue-performance",
     "symptom": "Dynamic catalogue initial application and scrolling feel slow",
     "status": "pending",
     "cases": [
       "dynamic-catalogue"
     ],
-    "evidence": "Public BOOTH initial isolated baseline is about 163ms to the active response in one run (about 84ms script and 57ms style); this does not reproduce all user conditions. Nested dirty roots are coalesced and nonglyph nodes reject before activation-wrapper queries. Raw workload/live traces distinguish renderer work from network loading. Broader live smoothness remains pending. Reporter follow-up prioritizes Amazon for the next optimization session: initial application and scrolling during dynamic loading. BOOTH startup, Indeed nested-pane scrolling and visibly sequential control updates remain in scope. Gather comparable cold/warm frame and style/layout/queue/decode traces; do not treat active-response timings or synthetic workload completion as live smoothness acceptance. Performance investigation on 13 November found substantial style-recalculation work in anonymous public Amazon.es sampling; navigation and first lazy-loading cycles are separate from steady observations. Hoisting the authored-scheme sampling context over each bounded idle callback reduced complete-scan median from 2737ms to 2296ms in six baseline/candidate samples of the existing 1511-node synthetic catalogue, with identical 1440x1000 local PNG pixels. Production Chromium groups are now 16, palette groups four, with the soft 6ms check. Both public-page variants still had queued work after a 45s observation on different content, so live smoothness and completion are not passed. Automated catalogue checks now observe dark scheme at frame boundaries, effective paint of the offscreen tail and unchanged geometry in all custom themes. The retained colors=varied query gives the existing synthetic cards distinct authored fills/borders, with the shared-color default as a control. It changes source colors and adds a 1px border intentionally; compare each variant with its own source geometry. A specificity-preserving indexed-selector research copy retained all final facts/pixels and reduced median style work by 19.85% and completed work by 12.12% in six local pairs with 293 paint entries/499 CSS rules. It missed its prospective 20% style/15% complete-work gates and is not promoted. Shared-color controls have seven entries/13 rules; live acceptance remains pending, and the latest public attempt did not reach the normal page. Timings are descriptive local evidence, not an automated pass."
+    "evidence": "Public BOOTH initial isolated baseline is about 163ms to the active response in one run (about 84ms script and 57ms style); this does not reproduce all user conditions. Nested dirty roots are coalesced and nonglyph nodes reject before activation-wrapper queries. Raw workload/live traces distinguish renderer work from network loading. Broader live smoothness remains pending. Reporter follow-up prioritizes Amazon for the next optimization session: initial application and scrolling during dynamic loading. BOOTH startup, Indeed nested-pane scrolling and visibly sequential control updates remain in scope. Gather comparable cold/warm frame and style/layout/queue/decode traces; do not treat active-response timings or synthetic workload completion as live smoothness acceptance. Performance investigation on 13 November found substantial style-recalculation work in anonymous public Amazon.es sampling; navigation and first lazy-loading cycles are separate from steady observations. Hoisting the authored-scheme sampling context over each bounded idle callback reduced complete-scan median from 2737ms to 2296ms in six baseline/candidate samples of the existing 1511-node synthetic catalogue, with identical 1440x1000 local PNG pixels. Production Chromium groups are now 16, palette groups four, with the soft 6ms check. Both public-page variants still had queued work after a 45s observation on different content, so live smoothness and completion are not passed. Automated catalogue checks now observe dark scheme at frame boundaries, effective paint of the offscreen tail and unchanged geometry in all custom themes. The retained colors=varied query gives the existing synthetic cards distinct authored fills/borders, with the shared-color default as a control. It changes source colors and adds a 1px border intentionally; compare each variant with its own source geometry. A specificity-preserving indexed-selector research copy retained all final facts/pixels and reduced median style work by 19.85% and completed work by 12.12% in six local pairs with 293 paint entries/499 CSS rules. It missed its prospective 20% style/15% complete-work gates and is not promoted. Shared-color controls have seven entries/13 rules; live acceptance remains pending, and the latest public attempt did not reach the normal page. Timings are descriptive local evidence, not an automated pass. The firstwheel variant checks first and following frame samples of an entering tile after an authored edit. A research-only idle delay produced stale tile fill. The current policy retains normal scheduling."
   },
   {
     "id": "toolbar-control-families",
@@ -143,7 +346,7 @@
     "cases": [
       "large-image-label"
     ],
-    "evidence": "Original public JPEG and supplied picture/nested text ancestry retained; actual source CSS/AVIF selection modeled. The font-aware shared policy accepts large source white over the orange region, but the subsequent ratio backing loop ignored that decision. Large original ink accepted with high confidence no longer gets a manufactured rectangle. Small/uncertain/unavailable and authored-backing controls remain. Original image ink is cached from source inheritance, not a parent palette, and invalidated on relevant changes. The remaining small promotional subtitle now tries an adequate full-region neutral foreground before a backing; authored backings and unsupported/mixed fallback remain. Actual page typography/variant remains partly modeled."
+    "evidence": "Original public JPEG and supplied picture/nested text ancestry retained; actual source CSS/AVIF selection modeled. The font-aware shared policy accepts large source white over the orange region, but the subsequent ratio backing loop ignored that decision. Large original ink accepted with high confidence no longer gets a manufactured rectangle. Small/uncertain/unavailable and authored-backing controls remain. Original image ink is cached from source inheritance, not a parent palette, and invalidated on relevant changes. The remaining small promotional subtitle now tries an adequate full-region neutral foreground before a backing; authored backings and unsupported/mixed fallback remain. Actual page typography/variant remains partly modeled. The local thumbnail filmstrip captures the temporary pending-image backing with an extended hold, disabled page and authored backing controls. Live transition remains unconfirmed."
   },
   {
     "id": "file-activation-frame",
@@ -997,9 +1200,10 @@
     "symptom": "A backing appears behind text during theme application and disappears later",
     "status": "pending",
     "cases": [
-      "residual-rendering-review"
+      "residual-rendering-review",
+      "large-image-label"
     ],
-    "evidence": "Reporter-described temporal behavior, 13 November. Exact element/source layers, decode timing and intermediate frames remain missing. Unknown image samples can produce a backing before a later decision in current code, but that mechanism has not been tied to this report. Preserve authored backings and already-readable unbacked captions. Existing final screenshots and local image-label passes do not certify startup stability."
+    "evidence": "Reporter-described temporal behavior, 13 November. The exact live element, source layers and intermediate frames remain missing. The local thumbnail filmstrip shows a contrast backing during pending sampling on the modeled subtitle, including a delayed first-wheel control. The authored backing remains visible. The live mechanism is pending confirmation."
   },
   {
     "id": "active-selector-state-readiness",

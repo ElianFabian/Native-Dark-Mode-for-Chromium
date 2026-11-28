@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Tintype sticky header</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:rgb(20,20,19); font:15px system-ui,sans-serif; }
+  header {
+    position:sticky; top:0; z-index:30; backdrop-filter:blur(12px);
+    background-color:oklab(0.999994 0.0000455678 0.0000200868 / .85);
+  }
+  header > div {
+    display:flex; align-items:center; justify-content:space-between;
+    max-width:1480px; height:56px; margin:auto; padding:0 48px;
+  }
+  a { color:inherit; text-decoration:none; }
+  #brand { display:flex; align-items:center; gap:10px; font-weight:600; letter-spacing:-.02em; }
+  svg { width:28px; height:28px; }
+  nav { display:flex; gap:4px; font-size:13.5px; white-space:nowrap; }
+  nav a { color:rgb(107,106,100); border-radius:6px; padding:6px 10px; transition:color 150ms; }
+  nav a:is(:hover,:focus-visible) { color:rgb(20,20,19); }
+  main { min-height:1550px; }
+  #preserved { width:240px; height:90px; margin:28px auto 240px; background:oklab(.75 .3 .1); }
+  .underlay { height:300px; background:#284765; }
+  #local-bar { margin:24px auto 0; width:min(90%, 540px); }
+</style>
+<header id="bar">
+  <div>
+    <div>
+      <a id="brand" aria-label="tintype home" href="#bar">
+        <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="6.5" aria-hidden="true">
+          <circle cx="60" cy="60" r="52.75"></circle>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M32.28 58.2C32.28 58.2 39.8 56.89 43.32 56.36C46.52 55.86 49.46 55.53 52.52 55.07C55.59 54.61 59.04 54.7 61.72 53.6C64.19 52.58 66.72 51.04 68.16 49C69.61 46.94 70.29 43.9 70.37 41.27C70.45 38.57 69.61 35.48 68.53 32.99C67.49 30.6 65.84 28.18 64.11 26.55C62.59 25.11 60.48 23.33 58.96 23.42C57.65 23.5 56.15 24.81 55.46 26.18C54.56 27.98 55.14 31.16 55.28 33.91C55.44 37.06 56.18 40.58 56.57 44.03C56.98 47.63 57.4 51.31 57.67 55.07C57.96 58.97 57.88 63.31 58.22 67.03C58.53 70.3 58.71 73.25 59.51 76.23C60.32 79.23 61.28 82.64 63.1 84.97C64.83 87.18 67.48 89.1 70 90.03C72.43 90.92 75.39 90.83 77.91 90.58C80.29 90.35 84.72 88.74 84.72 88.74"></path>
+        </svg>
+        <span id="wordmark">tintype</span>
+      </a>
+    </div>
+    <div>
+      <nav aria-label="Primary"><a id="about" href="#preserved">About</a><a href="#underlay">Your library</a></nav>
+    </div>
+  </div>
+</header>
+<main>
+  <div id="preserved" aria-label="Synthetic saturated paint control"></div>
+  <div id="underlay" class="underlay"></div>
+  <section aria-label="Synthetic section navigation control">
+    <header id="local-bar"><div><nav aria-label="Section"><a href="#underlay">Section navigation</a></nav></div></header>
+  </section>
+</main>
+</html>
