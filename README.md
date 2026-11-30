@@ -6,7 +6,7 @@
 
 Use Chromium's built-in dark mode on the websites and sections you choose. Save a rule once and the extension applies it when you return.
 
-**Version 0.15.0** adds Autodetect for light pages, a searchable detection cache, and a global pause for saved rules. All three custom themes improve contrast for icons, gradients, and interactive surfaces. [Release notes](docs/RELEASE-0.15.0.md)
+**Version 0.15.1** pauses all saved rules while Autodetect is active, improves detection when a tab resumes loading, and restores separation between raised form cards and their backgrounds. [Release notes](docs/RELEASE-0.15.1.md)
 
 This project was built with AI assistance using OpenAI Codex.
 
@@ -69,11 +69,11 @@ In the rule manager, open **Rule defaults** to choose the theme, separator level
 
 Use **Pause all rules** next to **Saved websites and sections** to suspend saved themes. **Resume rules** reapplies the enabled rules. Each rule keeps its saved state. The pause is local to this browser profile and stays out of exports.
 
-Use the **Autodetect** switch beside the popup title to turn automatic theming on or off. In the rule manager, open **Autodetect** to choose a theme and separator level for clearly light pages with no applying rule, including pages whose enabled rule is paused. Autodetect starts off. Saved exclusions take priority, and automatic application creates no saved rule. Custom themes use the selected separator level. Native retains that choice for later use with a custom theme. Autodetect also has its own **Dim intense backgrounds** switch, available only with Simulated Native. It starts off. These preferences are stored locally.
+Use the **Autodetect** switch beside the popup title to turn automatic theming on or off. In the rule manager, open **Autodetect** to choose a theme and separator level for clearly light pages. Autodetect starts off and applies themes without saving rules. Custom themes use the selected separator level. Native retains that choice for later use with a custom theme. Autodetect also has its own **Dim intense backgrounds** switch, available only with Simulated Native. It starts off. These preferences are stored locally.
 
 When Autodetect applies a theme, the toolbar icon shows `auto` and the popup names the applied theme. An active saved rule shows `on`. The popup also indicates when saved rules are paused.
 
-While Autodetect is on, it temporarily suspends enabled rules and disables the manual pause button. Turning it off restores the previous manual pause or resume setting.
+While Autodetect is on, it temporarily suspends all saved rules, including exclusions, and disables the manual pause button. Turning it off restores saved-rule behavior according to the previous manual pause or resume setting.
 
 In **Manage rules → Autodetect**, choose a **Cache duration** from 24 hours to one year. The default is 24 hours. A cached light page can start theming while it loads. Search by domain or path and use **Remove** to recheck an individual address on its next visit. **Clear cache** confirms removal of all entries, including any manual choices stored by earlier versions. Query strings are part of the local cache address. Incognito tabs and addresses with a fragment are evaluated without the cache. Backups omit the cache.
 

@@ -3858,7 +3858,10 @@
   function formPanelEdge(element, backdrop) {
     if (!emphasizeSeparators) return '';
     const source = authoredBackdropStyle(element);
-    if (!formPanelShadow(element, source)) return '';
+    const fill = chromiumSrgb(source.backgroundColor);
+    const boxed = !palettes[preset] && fill?.[3] === 1 && luminance(fill) >= .75 &&
+      source.backgroundImage === 'none' && boxedFormPanel(element, source);
+    if (!boxed && !formPanelShadow(element, source)) return '';
     return raisedSurfaceEdge(source, backdrop, backdrop, source.boxShadow);
   }
 
@@ -3957,6 +3960,23 @@
     })) return null;
     return style.filter.replace(shadows, (match, value) => match.replace(value,
       rgba([255, 255, 255, Math.min(.14, chromiumSrgb(value)[3] * .8)])));
+  }
+
+  function shadowedCard(element, style) {
+    return style.boxShadow !== 'none' && !style.boxShadow.includes('inset') &&
+      style.opacity === '1' && style.filter === 'none' && style.mixBlendMode === 'normal' &&
+      parseFloat(style.borderTopLeftRadius) >= 4 && element.matches('div,section') &&
+      element.clientWidth >= 120 && element.clientHeight >= 44 && !element.closest(interactive);
+  }
+
+  function boxedFormPanel(element, style) {
+    if (!shadowedCard(element, style) || parseFloat(style.paddingTop) < 16 ||
+        parseFloat(style.paddingLeft) < 16 || element.clientWidth < 160) return false;
+    const shadowInks = style.boxShadow.match(/rgba?\([^)]*\)/g) ?? [];
+    return shadowInks.some(token => {
+      const ink = chromiumSrgb(token);
+      return ink?.[3] > 0 && luminance(ink) < .05;
+    }) && element.querySelectorAll('form').length === 1 && Boolean(element.querySelector(heading));
   }
 
   function formPanelCanvasPaint(element, style, source) {
@@ -4099,15 +4119,12 @@
       element.clientWidth <= 360 && element.clientHeight >= 20 &&
       (element.clientHeight <= 80 || element.clientWidth <= 80 && element.clientHeight <= 120);
     const formShadow = formPanelShadow(element, style);
-    const wrappedArticle = style.boxShadow !== 'none' && !style.boxShadow.includes('inset') &&
-      style.opacity === '1' && style.filter === 'none' && style.mixBlendMode === 'normal' &&
-      parseFloat(style.borderTopLeftRadius) >= 4 && element.matches('div,section') &&
-      element.clientWidth >= 120 && element.clientHeight >= 44 &&
-      element.closest('article,[role="article"]') && !element.closest(interactive) &&
-      element.querySelector(heading);
+    const wrappedArticle = shadowedCard(element, style) &&
+      element.closest('article,[role="article"]') && element.querySelector(heading);
+    const preservesShadow = wrappedArticle || boxedFormPanel(element, style);
     const structural = formShadow || element.matches('article,aside') && element.querySelector(heading) &&
       (paintedBorderSides(style).length || style.boxShadow !== 'none');
-    if (!compact && (!(structural || wrappedArticle || raisedLink(element, style)) || element.clientWidth < 120 || element.clientHeight < 44)) return null;
+    if (!compact && (!(structural || preservesShadow || raisedLink(element, style)) || element.clientWidth < 120 || element.clientHeight < 44)) return null;
     // A decorative picture on an outer canvas prevents a solid text-backdrop
     // measurement. For this opaque form panel, its canvas color still supplies
     // a conservative tonal baseline, not a claim about picture-pixel contrast.
@@ -4151,7 +4168,7 @@
     let separated = surface;
     const minimum = compact ? 1.12 : 1.2, target = compact ? 1.15 : 1.25;
     const sameSourceLevel = contrastRatio(luminance(source), luminance(originalParent)) <= 1.12;
-    if (wrappedArticle && !structural && !compact) {
+    if (preservesShadow && !structural && !compact) {
       if (!sameSourceLevel || luminance(parent) > .18 ||
           contrastRatio(luminance(surface), luminance(parent)) >= minimum) return null;
       return { surface: readableColor(parent, parent, target, 256), shadow: null };

@@ -1,5 +1,6 @@
 // Independent fixture expectations: sample displayed ink, retain negative controls,
 // and assert computed geometry instead of trusting renderer classification tokens.
+import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -2268,6 +2269,61 @@ try {
         results.push({ case: 'wrapped-article-card', theme, level, contrast: ratio(facts), pixelRatio, edgeRatio, passed: true });
       }
     }
+  });
+  await runCase('recovery-form-card', async () => {
+    const url = server.base + '/fixtures/diagnostics/autodetect-recovery-form.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', { url });
+    await until(() => page.evaluate("document.readyState === 'complete' && Boolean(document.getElementById('card'))"),
+      'recovery form fixture');
+    const read = () => page.evaluate(`(() => {
+      const card = document.getElementById('card'), s = getComputedStyle(card), b = card.getBoundingClientRect();
+      return { fill: s.backgroundColor, ink: s.color, shadow: s.boxShadow, radius: s.borderRadius,
+        border: s.borderTopWidth, box: [b.x, b.y, b.width, b.height],
+        canvas: getComputedStyle(document.getElementById('canvas')).backgroundColor };
+    })()`);
+    const source = await sourcePaint(read, 'recovery form');
+    assert.equal(source.fill, 'rgb(255, 255, 255)');
+    assert.equal(source.canvas, source.fill);
+    assert.equal(source.shadow, 'rgba(0, 0, 0, 0.15) 0px 4px 12px 0px');
+    assert.equal(source.radius, '8px');
+    const measured = facts => contrast(color(facts.fill), color(facts.canvas));
+    for (const theme of ['chromium', 'soft', 'contrast']) {
+      let offEdge, offFill;
+      for (const level of ['off', 'maximum']) {
+        await browser.rule(url, theme, level);
+        const facts = await settled(read, f => measured(f) >= 1.18 && f.shadow.endsWith(source.shadow), theme + ' elevated recovery form');
+        assert.deepEqual(facts.box, source.box);
+        assert.equal(facts.radius, source.radius);
+        assert.equal(facts.border, source.border);
+        assert.ok(contrast(color(facts.ink), color(facts.fill)) >= 4.5);
+        const [x, y] = facts.box;
+        const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+        const image = decodeScreenshotPng(Buffer.from(data, 'base64'));
+        const pixel = dx => {
+          const offset = ((Math.floor(y) + 18) * image.width + Math.ceil(x) + dx) * 4;
+          return [...image.pixels.subarray(offset, offset + 3), 1];
+        };
+        const pixelRatio = contrast(pixel(15), pixel(-20));
+        const edgeRatio = contrast(pixel(0), pixel(15));
+        assert.ok(pixelRatio >= 1.18, theme + ' recovery card pixel contrast: ' + pixelRatio);
+        if (level === 'off') { offEdge = edgeRatio; offFill = facts.fill; }
+        else {
+          assert.equal(facts.fill, offFill);
+          assert.ok(edgeRatio > offEdge + .1, theme + ' recovery card Maximum edge: ' + edgeRatio);
+        }
+        await page.evaluate("document.querySelector('input[type=email]').focus()");
+        await settled(read, f => f.fill === facts.fill, theme + ' focused form retains surface');
+        await page.evaluate("document.querySelector('input[type=email]').blur(); document.body.classList.add('flat')");
+        await settled(read, f => f.shadow === 'none' && (theme !== 'chromium' || f.fill === f.canvas),
+          theme + ' flat form keeps its palette behavior');
+        await page.evaluate("document.body.classList.remove('flat')");
+        await settled(read, f => f.fill === facts.fill && f.shadow === facts.shadow, theme + ' recovery form resampled');
+        results.push({ case: 'recovery-form-card', theme, level, pixelRatio, edgeRatio, passed: true });
+      }
+    }
+    await browser.rule(url, 'source');
+    await settled(read, f => f.fill === source.fill && f.shadow === source.shadow, 'authored recovery form restored');
   });
   await runCase('clipped-heading-panel', async () => {
   const bannerUrl=server.base+'/fixtures/diagnostics/clipped-heading-panel.html';

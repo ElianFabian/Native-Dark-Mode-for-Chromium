@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autodetect recovery form</title>
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; color: rgb(0 0 0 / 90%); }
+  .viewport { min-height: 100vh; display: grid; grid-template-rows: 52px 1fr 72px; background: white; }
+  header, footer { padding-inline: 5vw; display: flex; align-items: center; }
+  footer { justify-content: center; }
+  main { width: min(428px, 100%); margin-inline: auto; display: grid; place-items: center; }
+  .card { box-sizing: border-box; width: min(400px, 100%); padding: 24px; border-radius: 8px;
+    background: white; box-shadow: 0 4px 12px rgb(0 0 0 / 15%); }
+  h1 { margin: 0 0 32px; font-size: 32px; font-weight: 600; }
+  label { display: grid; padding: 4px 10px; border: 1px solid currentColor; border-radius: 4px; }
+  label:focus-within { outline: 2px solid #0967c2; }
+  input { padding: 0; height: 24px; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+  p { min-height: 40px; margin-block: 24px 32px; }
+  button { width: 100%; padding: 14px; border: 0; border-radius: 24px; background: #0967c2; color: white; font: inherit; }
+  .back { display: block; margin-top: 16px; text-align: center; color: inherit; }
+  .dark { color: #eee; }
+  .dark .viewport { background: #171717; }
+  .dark .card { background: #242424; }
+  .flat .card { box-shadow: none; }
+</style>
+</head>
+<body>
+<div class="viewport" id="canvas" data-audit-id="canvas">
+  <header>Account portal</header>
+  <main>
+    <div class="card" id="card" data-audit-id="card">
+      <h1>Recover your account</h1>
+      <form onsubmit="return false">
+        <label>Email <input type="email" autofocus></label>
+        <p>Use your email to locate your account and continue to verification.</p>
+        <button type="button">Continue</button>
+      </form>
+      <a class="back" href="#">Go back</a>
+    </div>
+  </main>
+  <footer>Account help</footer>
+</div>
+<script>
+  const variant = new URLSearchParams(location.search);
+  if (variant.get('paint') === 'dark') document.body.classList.add('dark');
+  // The local test server holds this frame response after the top document loads.
+  if (variant.has('late-frame')) addEventListener('load', () => setTimeout(() => {
+    const frame = document.createElement('iframe');
+    frame.title = 'Local late-frame test';
+    frame.style.cssText = 'position:absolute; width:1px; height:1px; border:0; pointer-events:none';
+    frame.src = 'autodetect-late-frame';
+    document.body.append(frame);
+  }, 50), { once: true });
+  document.documentElement.dataset.fixtureReady = 'yes';
+</script>
+</body>
+</html>

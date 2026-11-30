@@ -192,7 +192,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       // Opening the popup is a chance to inspect the current document after
       // a previous load-time probe missed the page's settled appearance.
       if (sender.url === chrome.runtime.getURL('popup.html') && current.autodetect.enabled &&
-          !current.state.enabled && !current.state.suspended && current.matching?.enabled !== false) {
+          !current.state.enabled && !current.state.suspended) {
         void manager.apply(message.tabId).catch(report);
       }
       if (!current.rulesPaused && !current.autodetect.enabled && current.matching?.enabled && current.matching.preset) {
@@ -241,9 +241,9 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
           const state = await applied;
           if (state.enabled || state.suspended) return;
           const current = await chrome.tabs.get(tabId);
-          if (current.url !== tab.url || current.status !== 'complete' || current.pendingUrl) return;
-          const { settings, rule, cached } = await manager.rendererConfiguration(current);
-          if (settings.enabled && rule?.enabled !== false && cached !== 'skip') await manager.apply(tabId);
+          if (current.url !== tab.url || current.pendingUrl) return;
+          const { settings, cached } = await manager.rendererConfiguration(current);
+          if (settings.enabled && cached !== 'skip') await manager.apply(tabId);
         })().catch(report);
       }, 850));
     }

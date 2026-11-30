@@ -5,6 +5,7 @@
     "amazon-haul-backdrop": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "amazon-signin-wordmark": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "wrapped-article-card": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "recovery-form-card": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "layered-content-contrast": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "luma-canvas-tile": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "luma-illustrated-card": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],

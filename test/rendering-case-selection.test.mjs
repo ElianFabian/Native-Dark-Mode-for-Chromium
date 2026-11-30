@@ -28,11 +28,11 @@ test('aliases retain inseparable companions once and preserve canonical executio
 
 test('group/full selection preserves every registered case and variant', () => {
   const full = selectRenderingCases();
-  assert.equal(full.units.length, 57); assert.equal(full.includedCases.length, 63); assert.equal(full.expectedResults, 465);
+  assert.equal(full.units.length, 58); assert.equal(full.includedCases.length, 64); assert.equal(full.expectedResults, 471);
   const borders = selectRenderingCases({ groups: 'borders' });
   assert.equal(borders.expectedResults, 96);
   assert.deepEqual(borders.units, sharedCaseUnits.filter(unit => unit.groups.includes('borders')).map(unit => unit.id));
-  assert.equal(selectRenderingCases({ groups: 'icons,borders,images,surfaces,states,contact,cards' }).expectedResults, 465);
+  assert.equal(selectRenderingCases({ groups: 'icons,borders,images,surfaces,states,contact,cards' }).expectedResults, 471);
   const variants = full.units.flatMap(expectedCaseVariants);
   assert.deepEqual(resultVariants(variants.map(([id,theme,level,cycle]) => ({case:id,theme,...(level?{level}:{}),...(cycle!==null?{cycle}:{})}))), variants);
 });

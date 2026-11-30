@@ -232,10 +232,9 @@ export function normalizeAutodetect(input) {
 }
 
 export function selectWebsiteTheme(rule, paused, settings, address) {
-  if (rule?.enabled === false) return undefined;
   if (settings.enabled) return { ...settings, preset: settings.preset === 'native' ? undefined : settings.preset,
     autodetectUrl: address };
-  return paused ? undefined : rule;
+  return paused || rule?.enabled === false ? undefined : rule;
 }
 
 export class RuleManager {
@@ -559,7 +558,7 @@ export class RuleManager {
       if ((tab.pendingUrl && tab.pendingUrl !== tab.url) || !/^https?:\/\//i.test(tab.url ?? '')) return undefined;
       const cached = await this.cachedAutodetectDecision(tab, settings);
       if (cached === 'skip') return undefined;
-      if (!cached && (loading || tab.status !== 'complete' || tab.pendingUrl)) return undefined;
+      if (!cached && (loading || tab.pendingUrl)) return undefined;
       const automatic = cached || restored ? { ...resolved, immediate: true } : resolved;
       if (cached) return automatic;
       const key = !tab.incognito && autodetectCacheKey(tab.url);
@@ -567,16 +566,24 @@ export class RuleManager {
           const revision = this.autodetectCacheRevision;
           try {
             const [sample] = await this.api.scripting.executeScript({
-              target: { tabId }, func: pageLooksLight, args: [tab.url]
+              target: { tabId }, injectImmediately: true, func: pageLooksLight, args: [tab.url]
             });
             if (sample?.result !== true) return false;
             const current = await this.api.tabs.get(tabId);
-            if (current.url !== tab.url || current.pendingUrl || current.status !== 'complete') return false;
+            if (current.url !== tab.url || current.pendingUrl) return false;
+            if (current.status !== 'complete') {
+              // A subframe can mark the tab as loading after the main document
+              // completes. Confirm the top document has not been replaced.
+              const [top] = await this.api.scripting.executeScript({
+                target: { tabId, frameIds: [0] }, injectImmediately: true, args: [tab.url],
+                func: address => location.href === address && document.readyState === 'complete'
+              });
+              if (!sample.documentId || top?.documentId !== sample.documentId || top.result !== true) return false;
+            }
             const latest = await this.autodetectSettings();
             if (!latest.enabled || latest.preset !== settings.preset ||
               latest.emphasizeSeparators !== settings.emphasizeSeparators ||
-              (resolved.preset === 'chromium' && latest.attenuateIntenseBackgrounds !== settings.attenuateIntenseBackgrounds) ||
-              matchingRule(await this.list(), tab.url)?.enabled === false) return false;
+              (resolved.preset === 'chromium' && latest.attenuateIntenseBackgrounds !== settings.attenuateIntenseBackgrounds)) return false;
             if (!key) return true;
             const updated = await this.updateAutodetectCache(key, 'light', revision).catch(() => ({}));
             return updated[key]?.decision !== 'skip';

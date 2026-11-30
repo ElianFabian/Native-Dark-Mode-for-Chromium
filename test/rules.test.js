@@ -172,7 +172,7 @@ function integration() {
   return { api, controller, manager: new RuleManager(api, controller), tab, calls };
 }
 
-test('Autodetect reuses exact URL decisions, overrides enabled rules and respects exclusions', async () => {
+test('Autodetect reuses exact URL decisions and overlays all saved rules', async () => {
   const { api, manager, tab } = integration();
   tab.status = 'complete';
   let lastMessage;
@@ -202,8 +202,14 @@ test('Autodetect reuses exact URL decisions, overrides enabled rules and respect
   await api.storage.local.set({ autodetectCache: { [address]: { decision: 'apply' } } });
   assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
   await manager.save({ url: address, scope: 'section', enabled: false, preset: 'contrast' });
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
+  const excludedRules = await manager.list();
+  await manager.setAutodetectEnabled(false);
   assert.equal((await manager.apply(tab.id)).enabled, false);
+  assert.deepEqual(await manager.list(), excludedRules);
+  assert.equal((await manager.ruleActivation()).rulesPaused, true);
   await manager.remove((await manager.list())[0].id);
+  await manager.setAutodetectEnabled(true);
   tab.url += '?theme=light';
   assert.equal((await manager.apply(tab.id)).autodetectUrl, tab.url);
   assert.deepEqual(Object.keys(await manager.listAutodetectCache()), [address, tab.url]);
@@ -219,6 +225,53 @@ test('Autodetect reuses exact URL decisions, overrides enabled rules and respect
   assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
   assert.equal(probes, 3);
   assert.deepEqual(await manager.listAutodetectCache(), {});
+});
+
+test('Autodetect probes uncached light pages covered by a regional exclusion', async () => {
+  const { api, manager, tab } = integration();
+  tab.url = 'https://www.example.org/articles/one';
+  tab.status = 'complete';
+  await manager.save({ url: 'https://example.com/', scope: 'website', enabled: false, includeRegionalDomains: true });
+  const [exclusion] = await manager.list();
+  assert.equal(matchingRule([exclusion], tab.url), exclusion);
+  api.tabs.sendMessage = async () => true;
+  api.scripting.executeScript = async ({ args }) => {
+    assert.deepEqual(args, [tab.url]);
+    return [{ result: true }];
+  };
+  await manager.saveAutodetect({ enabled: true, preset: 'chromium' });
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, tab.url);
+  assert.equal((await manager.listAutodetectCache())[tab.url].decision, 'light');
+  await manager.setAutodetectEnabled(false);
+  assert.equal((await manager.apply(tab.id)).enabled, false);
+  assert.deepEqual(await manager.list(), [exclusion]);
+});
+
+test('Autodetect verifies the original top document when a completed tab starts loading again', async () => {
+  for (const [label, documentId, pending, expected] of [
+    ['same document', 'sampled', false, true],
+    ['same-URL replacement', 'replacement', false, false],
+    ['pending navigation', 'sampled', true, false]
+  ]) {
+    const { api, manager, tab } = integration();
+    tab.status = 'complete';
+    await manager.saveAutodetect({ enabled: true, preset: 'soft' });
+    api.tabs.sendMessage = async () => true;
+    const targets = [];
+    api.scripting.executeScript = async ({ target }) => {
+      targets.push(target);
+      if (targets.length === 1) {
+        tab.status = 'loading';
+        if (pending) tab.pendingUrl = tab.url;
+        return [{ documentId: 'sampled', result: true }];
+      }
+      return [{ documentId, result: true }];
+    };
+    const result = await manager.apply(tab.id);
+    assert.equal(result.enabled, expected, label);
+    assert.equal((await manager.listAutodetectCache())[tab.url]?.decision, expected ? 'light' : undefined, label);
+    if (!pending) assert.deepEqual(targets.at(-1), { tabId: tab.id, frameIds: [0] }, label);
+  }
 });
 
 test('Renderer startup shares its settings read and respects cache eligibility', async () => {

@@ -433,6 +433,11 @@ export const sharedCaseUnits = [
     "includes": ["wrapped-article-card"]
   },
   {
+    "id": "recovery-form-card",
+    "groups": ["cards"],
+    "includes": ["recovery-form-card"]
+  },
+  {
     "id": "clipped-heading-panel",
     "groups": [
       "cards"

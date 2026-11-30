@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { pageLooksLight } from '../../../extension/autodetect.js';
 import { normalizeRule } from '../../../extension/rules.js';
 import { launchBrowser, closeBrowser, until } from './browser.mjs';
@@ -27,6 +28,10 @@ try {
   const badge = (view = page) => manager.evaluate(`(async () => {
     const target = (await chrome.debugger.getTargets()).find(entry => entry.id === ${JSON.stringify(view.targetId)});
     return chrome.action.getBadgeText({ tabId: target.tabId });
+  })()`);
+  const tabStatus = view => manager.evaluate(`(async () => {
+    const target = (await chrome.debugger.getTargets()).find(entry => entry.id === ${JSON.stringify(view.targetId)});
+    return (await chrome.tabs.get(target.tabId)).status;
   })()`);
   const clearBadge = (view = page) => manager.evaluate(`(async () => {
     const target = (await chrome.debugger.getTargets()).find(entry => entry.id === ${JSON.stringify(view.targetId)});
@@ -259,7 +264,19 @@ try {
   // Hold a subresource so a cache hit must paint before the window load event.
   let holdAsset = false;
   let heldResponse;
+  let heldFrame;
+  const recoveryForm = await readFile(new URL('../../../fixtures/diagnostics/autodetect-recovery-form.html', import.meta.url));
   const slowServer = createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    if (pathname === '/autodetect-recovery-form.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(recoveryForm);
+      return;
+    }
+    if (pathname === '/autodetect-late-frame') {
+      heldFrame = res;
+      return;
+    }
     if (req.url === '/history-light' || req.url === '/history-dark') {
       const color = req.url === '/history-light' ? '#fff' : '#171717';
       res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'public, max-age=300' });
@@ -326,16 +343,56 @@ try {
     await slowPage.send('Page.bringToFront');
     await until(async () => await badge(slowPage) === 'auto', 'selecting a loaded tab restores its automatic badge');
     await browser.rule(slowUrl, 'source');
+    const settings = (await request({ type: 'status' })).autodetect;
+    const beforeExcludedReload = await slowPage.evaluate('performance.timeOrigin');
+    await slowPage.send('Page.reload');
+    await until(() => slowPage.evaluate(`performance.timeOrigin !== ${beforeExcludedReload}`), 'cached excluded scope reloaded');
+    assert.equal((await paintAtStartup()).light, false, 'Autodetect starts dark on a cached address with a saved exclusion');
+    await save({ ...settings, enabled: false });
+    await until(async () => !(await state(slowPage)).enabled && await badge(slowPage) === '', 'turning Autodetect off restores the exclusion');
     const beforeReload = await slowPage.evaluate('performance.timeOrigin');
     await slowPage.send('Page.reload');
     await until(() => slowPage.evaluate(`performance.timeOrigin !== ${beforeReload}`), 'excluded document reloaded');
-    assert.equal((await paintAtStartup()).light, true, 'paused exclusion still starts with authored paint on a cache hit');
+    assert.equal((await paintAtStartup()).light, true, 'the restored exclusion keeps source paint on a cached address');
     await request({ type: 'remove', id: normalizeRule({ url: slowUrl, scope: 'section', enabled: false }).id });
     await slowPage.close();
 
-    const settings = (await request({ type: 'status' })).autodetect;
-    await save({ ...settings, enabled: false });
     const historyOrigin = new URL(slowUrl).origin;
+    for (const [paint, light, sourceColor] of [['light', true, 'rgb(255, 255, 255)'], ['dark', false, 'rgb(23, 23, 23)']]) {
+      await save({ ...settings, enabled: false });
+      const address = historyOrigin + '/autodetect-recovery-form.html?late-frame&paint=' + paint;
+      const recovery = await browser.open(address);
+      try {
+        await recovery.send('Page.bringToFront');
+        await until(async () => heldFrame && await tabStatus(recovery) === 'loading' &&
+          await recovery.evaluate("document.readyState === 'complete'"), 'only the late frame is loading');
+        const canvas = () => recovery.evaluate("getComputedStyle(document.querySelector('.viewport')).backgroundColor");
+        assert.equal(await canvas(), sourceColor);
+        const [{ result }] = await browser.inRendererWorld(recovery, pageLooksLight, [address]);
+        assert.equal(result, light, 'top document classification with a loading subframe');
+        await save(settings);
+        if (light) {
+          await until(async () => (await state(recovery)).autodetectUrl === address &&
+            await badge(recovery) === 'auto' && await canvas() === 'rgb(18, 18, 18)',
+          'light recovery form is themed before the late frame completes');
+          assert.equal(await tabStatus(recovery), 'loading');
+          assert.equal((await request({ type: 'list-autodetect-cache' })).cache[address]?.decision, 'light');
+        } else {
+          heldFrame.writeHead(200, { 'Content-Type': 'text/html' });
+          heldFrame.end('<!doctype html><title>Local frame</title>');
+          await until(() => tabStatus(recovery).then(status => status === 'complete'), 'dark fixture finished loading');
+          assert.equal((await state(recovery)).enabled ?? false, false);
+          assert.equal(await badge(recovery), '');
+          assert.equal(await canvas(), sourceColor);
+          assert.equal((await request({ type: 'list-autodetect-cache' })).cache[address], undefined);
+        }
+      } finally {
+        if (heldFrame && !heldFrame.writableEnded) heldFrame.end();
+        heldFrame = undefined;
+        await recovery.close();
+      }
+    }
+    await save({ ...settings, enabled: false });
     const lightHistory = historyOrigin + '/history-light#uncached';
     const darkHistory = historyOrigin + '/history-dark';
     const historyPage = await browser.open(lightHistory);
@@ -361,6 +418,7 @@ try {
     await historyPage.close();
   } finally {
     heldResponse?.end();
+    heldFrame?.end();
     slowServer.closeAllConnections();
     await new Promise(resolve => slowServer.close(resolve));
   }
@@ -510,6 +568,8 @@ try {
     .map(selector => document.querySelector(selector)?.textContent)`);
   await until(async () => (await popupStatus())[0]?.includes('Simulated Native') && (await popupStatus())[1],
     'popup shows both automatic theme and paused rules');
+  const currentRuleId = normalizeRule({ url, scope: 'section' }).id;
+  await request({ type: 'update', id: currentRuleId, patch: { enabled: false } });
   const recheckUrl = await navigate('popup-recheck');
   await until(async () => !(await state()).enabled && (await renderer())?.preset === null && await page.evaluate(`(() => {
     const load = performance.getEntriesByType('navigation')[0]?.loadEventEnd;
@@ -520,9 +580,9 @@ try {
   assert.equal(await badge(), '');
   await popup.send('Page.reload');
   await until(async () => (await state()).autodetectUrl === recheckUrl && await badge() === 'auto' &&
-    (await popupStatus())[0]?.includes('Simulated Native') &&
+    (await popupStatus())[0]?.includes('Simulated Native') && (await popupStatus())[1]?.includes('exclusions') &&
     await page.evaluate("getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)'"),
-  'opening the popup rechecks the same settled page and shows the applied theme');
+  'opening the popup rechecks the excluded scope and shows the applied theme');
   await popup.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 650, deviceScaleFactor: 1, mobile: false });
   for (const [theme, highContrast] of [['light', false], ['dark', false], ['dark', true]]) {
     const appearance = { uiPopupTextScale: 200, uiTheme: theme, uiHighContrast: highContrast };
@@ -536,6 +596,7 @@ try {
     })`), 'Both popup indicators remain readable at large text size');
   }
   await manager.evaluate("chrome.storage.local.set({ uiPopupTextScale: 100, uiTheme: 'system', uiHighContrast: false })");
+  await request({ type: 'update', id: currentRuleId, patch: { enabled: true } });
   await save({ ...autoSettings, enabled: false });
   await until(async () => (await popupStatus())[1] === 'Saved rules are paused.' && !(await state()).enabled,
     'turning Autodetect off preserves the manual pause');
@@ -553,10 +614,9 @@ try {
   await nativePage.close();
   await browser.rule(url, 'source');
   await until(async () => !(await state()).enabled && (await renderer())?.preset === null, 'explicit exclusion takes precedence');
-  const { rules } = await request({ type: 'status' });
+  const { rules: excludedRules } = await request({ type: 'status' });
   await save(autoSettings);
-  await request({ type: 'remove', id: rules[0].id });
-  await until(async () => (await state()).preset === 'chromium', 'Autodetect resumes after rule removal');
+  await until(async () => (await state()).preset === 'chromium', 'Autodetect applies with the saved exclusion in place');
 
   await save({ enabled: true, preset: 'native', emphasizeSeparators: 'maximum' });
   await until(async () => {
@@ -575,10 +635,13 @@ try {
   await popup.evaluate("document.querySelector('#popup-autodetect').focus()");
   await popup.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
   await popup.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
-  await until(async () => !(await state()).enabled, 'Disabling Autodetect from popup restores source');
+  await until(async () => !(await state()).enabled && (await renderer())?.preset === null &&
+    await page.evaluate("getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)'"),
+  'Disabling Autodetect from popup restores source paint under the exclusion');
   await until(async () => (await popupStatus())[0] === '' && await badge() === '', 'disabled Autodetect clears both indicators');
   assert.deepEqual((await request({ type: 'status' })).autodetect,
     { enabled: false, preset: 'native', emphasizeSeparators: 'maximum', cacheHours: 24 });
+  assert.deepEqual((await request({ type: 'status' })).rules, excludedRules);
   await manager.evaluate("chrome.storage.local.set({ uiPopupTextScale: 200 })");
   await popup.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 650, deviceScaleFactor: 1, mobile: false });
   await popup.send('Page.reload');

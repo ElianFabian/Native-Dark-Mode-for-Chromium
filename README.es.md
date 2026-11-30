@@ -6,7 +6,7 @@
 
 Usa el modo oscuro integrado en Chromium en las webs y secciones que elijas. Guarda una regla una vez y la extensión la aplicará cuando vuelvas.
 
-La **versión 0.15.0** añade Autodetect para páginas claras, un buscador en la caché de detecciones y una pausa global para las reglas guardadas. Los tres temas personalizados mejoran el contraste de iconos, degradados y superficies interactivas. [Notas de la versión en inglés](docs/RELEASE-0.15.0.md)
+La **versión 0.15.1** pausa todas las reglas guardadas mientras Autodetect está activo, mejora la detección cuando se reanuda la carga de una pestaña y recupera la separación entre las tarjetas de formulario elevadas y su fondo. [Notas de la versión en inglés](docs/RELEASE-0.15.1.md)
 
 Este proyecto se desarrolló con la ayuda de IA mediante OpenAI Codex.
 
@@ -69,11 +69,11 @@ En el gestor de reglas, abre **Valores predeterminados** para elegir el tema, el
 
 Usa **Pausar todas las reglas** junto a **Webs y secciones guardadas** para suspender los temas guardados. **Reanudar reglas** vuelve a aplicar las reglas activadas. Cada regla conserva su estado. La pausa se guarda en este perfil del navegador y queda fuera de las exportaciones.
 
-Usa el interruptor **Autodetect** junto al título del panel para activar o desactivar el modo automático. En el gestor de reglas, abre **Autodetect** para elegir el tema y el nivel de separadores de las páginas con apariencia clara sin una regla en aplicación, incluidas aquellas con una regla activada en pausa. Autodetect viene desactivado. Las exclusiones guardadas tienen prioridad, y la aplicación automática no crea una regla. Los temas personalizados usan el nivel de separadores elegido. Nativo conserva esa elección para cuando vuelvas a un tema personalizado. Autodetect también tiene su propio interruptor **Atenuar fondos intensos** que solo se habilita con Nativo simulado. Está desactivado por defecto. Estas preferencias se guardan en el dispositivo.
+Usa el interruptor **Autodetect** junto al título del panel para activar o desactivar el modo automático. En el gestor de reglas, abre **Autodetect** para elegir el tema y el nivel de separadores de las páginas con apariencia clara. Autodetect viene desactivado y aplica temas sin guardar reglas. Los temas personalizados usan el nivel de separadores elegido. Nativo conserva esa elección para cuando vuelvas a un tema personalizado. Autodetect también tiene su propio interruptor **Atenuar fondos intensos** que solo se habilita con Nativo simulado. Está desactivado por defecto. Estas preferencias se guardan en el dispositivo.
 
 Cuando Autodetect aplica un tema, el icono muestra `auto` y el popup indica el tema aplicado. Una regla guardada activa muestra `on`. El popup también avisa cuando las reglas guardadas están en pausa.
 
-Mientras Autodetect está activo, las reglas habilitadas se pausan temporalmente y el botón de pausa manual queda desactivado. Al desactivar Autodetect se recupera el estado anterior de pausa o reanudación manual.
+Mientras Autodetect está activo, se pausan temporalmente todas las reglas guardadas, incluidas las exclusiones, y el botón de pausa manual queda desactivado. Al desactivar Autodetect, las reglas vuelven a regirse por el estado anterior de pausa o reanudación manual.
 
 En **Gestionar reglas → Autodetect** puedes elegir una **Duración de la caché** de 24 horas a un año. El valor predeterminado es 24 horas. Las páginas claras en caché pueden empezar a oscurecerse durante la carga. Busca por dominio o ruta y usa **Eliminar** para volver a evaluar una dirección en la próxima visita. **Limpiar caché** pide confirmación para borrar todas las entradas, incluidas las decisiones manuales guardadas por versiones anteriores. Los parámetros forman parte de la dirección que se guarda en la caché local. Las pestañas de incógnito y las direcciones con fragmentos se evalúan sin usar la caché. Las copias de seguridad omiten la caché.
 

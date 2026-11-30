@@ -1,5 +1,26 @@
 [
   {
+    "id": "recovery-form-card-separation",
+    "symptom": "An elevated recovery form blends into its page background",
+    "status": "partial",
+    "cases": ["recovery-form-card"],
+    "evidence": "Live isolated Windows Brave measured equal white source fills, 24px padding, 8px radius, a 400px-wide card with a dark outer shadow, and a transparent main between the card and the opaque canvas. Simulated Native originally gave both surfaces RGB(18,18,18). The repair separated them to RGB(39,39,39) and RGB(18,18,18) and retained the original geometry and shadow across all custom themes. The local fixture has matching paint and a shadow-free control."
+  },
+  {
+    "id": "autodetect-late-frame-load",
+    "symptom": "Tab loading resumes after Autodetect samples a completed light document",
+    "status": "partial",
+    "cases": ["autodetect-recovery-form"],
+    "evidence": "Isolated Windows Brave reproduced an uncached miss on the public LinkedIn recovery form. The probe returned true against the loaded document, but the tab was marked loading immediately afterward and at the delayed check. After the repair, two cache-empty Simulated Native visits applied the theme and showed auto while the tab still reported loading. Soft dark, High contrast and Native also set auto. The local reduction uses a held iframe to recreate the readiness mismatch and includes a dark control."
+  },
+  {
+    "id": "autodetect-pauses-exclusions",
+    "symptom": "A saved exclusion blocks Autodetect on a light page",
+    "status": "partial",
+    "cases": ["autodetect-recovery-form", "autodetect-surfaces"],
+    "evidence": "The LinkedIn reporter's popup showed a disabled regional rule with Autodetect on. In isolated Windows Brave, the public recovery form started with an empty cache and the same scope excluded. Autodetect used Simulated Native, darkened the viewport and card, and showed the auto badge. Turning it off returned both backgrounds to white and preserved the original stored exclusion. Local tests exercise both startup modes on a cached address, popup rechecks on an excluded page, and saved-state restoration."
+  },
+  {
     "id": "autodetect-popup-recheck",
     "symptom": "Opening the popup leaves a settled light page unthemed after an earlier detection miss",
     "status": "partial",
@@ -144,7 +165,7 @@
     "symptom": "A cached Autodetect reload starts with a light viewport",
     "status": "partial",
     "cases": ["autodetect-surfaces"],
-    "evidence": "The isolated Chrome Autodetect suite serves a synthetic white viewport with a held image response. It samples body paint on animation frames around first contentful paint during a cache-hit reload on a local URL with the query structure reported for Google Support. A saved exclusion retains source paint on the same cached address while Autodetect is active. On the public anonymous Google Support URL, the first sampled viewport was already dark before first contentful paint with cached Simulated Native, and a saved Simulated Native rule was also dark by first contentful paint. These are startup style samples from an isolated Windows Chrome session."
+    "evidence": "The isolated Chrome Autodetect suite serves a synthetic white viewport with a held image response. It samples body paint on animation frames around first contentful paint during a cache-hit reload on a local URL with the query structure reported for Google Support. The same cached address starts dark with Autodetect on even with a saved exclusion, then starts with source paint after Autodetect is turned off. On the public anonymous Google Support URL, the first sampled viewport was already dark before first contentful paint with cached Simulated Native, and a saved Simulated Native rule was also dark by first contentful paint. These are startup style samples from isolated Windows Chromium sessions."
   },
   {
     "id": "sticky-navigation-surface-separation",
