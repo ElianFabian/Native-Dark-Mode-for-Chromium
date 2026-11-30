@@ -57,6 +57,9 @@ export function translatePage() {
   document.querySelectorAll('[data-i18n-label]').forEach(element => {
     element.setAttribute('aria-label', t(element.dataset.i18nLabel));
   });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(element => {
+    element.placeholder = t(element.dataset.i18nPlaceholder);
+  });
   document.title = t(document.documentElement.dataset.page === 'options' ? 'manageRules' : 'title');
 }
 

@@ -6,7 +6,7 @@
 
 Usa el modo oscuro integrado en Chromium en las webs y secciones que elijas. Guarda una regla una vez y la extensión la aplicará cuando vuelvas.
 
-La **versión 0.14.0** añade la exclusión directa de rutas y la atenuación opcional de fondos intensos, y mejora el contraste de iconos y superficies interactivas. [Notas de la versión en inglés](docs/RELEASE-0.14.0.md)
+La **versión 0.15.0** añade Autodetect para páginas claras, un buscador en la caché de detecciones y una pausa global para las reglas guardadas. Los tres temas personalizados mejoran el contraste de iconos, degradados y superficies interactivas. [Notas de la versión en inglés](docs/RELEASE-0.15.0.md)
 
 Este proyecto se desarrolló con la ayuda de IA mediante OpenAI Codex.
 
@@ -67,6 +67,18 @@ En **Nativo simulado**, activa **Atenuar fondos intensos** debajo de las opcione
 
 En el gestor de reglas, abre **Valores predeterminados** para elegir el tema, el nivel de separadores, el alcance y las opciones de dominio de las reglas nuevas. Web completa y Ruta guardan sus opciones de dominio por separado. En Ruta también puedes elegir si se incluyen las subrutas. Las reglas guardadas conservan sus ajustes. Las opciones de dominio base y dominios regionales se aplican cuando la dirección las admite.
 
+Usa **Pausar todas las reglas** junto a **Webs y secciones guardadas** para suspender los temas guardados. **Reanudar reglas** vuelve a aplicar las reglas activadas. Cada regla conserva su estado. La pausa se guarda en este perfil del navegador y queda fuera de las exportaciones.
+
+Usa el interruptor **Autodetect** junto al título del panel para activar o desactivar el modo automático. En el gestor de reglas, abre **Autodetect** para elegir el tema y el nivel de separadores de las páginas con apariencia clara sin una regla en aplicación, incluidas aquellas con una regla activada en pausa. Autodetect viene desactivado. Las exclusiones guardadas tienen prioridad, y la aplicación automática no crea una regla. Los temas personalizados usan el nivel de separadores elegido. Nativo conserva esa elección para cuando vuelvas a un tema personalizado. Autodetect también tiene su propio interruptor **Atenuar fondos intensos** que solo se habilita con Nativo simulado. Está desactivado por defecto. Estas preferencias se guardan en el dispositivo.
+
+Cuando Autodetect aplica un tema, el icono muestra `auto` y el popup indica el tema aplicado. Una regla guardada activa muestra `on`. El popup también avisa cuando las reglas guardadas están en pausa.
+
+Mientras Autodetect está activo, las reglas habilitadas se pausan temporalmente y el botón de pausa manual queda desactivado. Al desactivar Autodetect se recupera el estado anterior de pausa o reanudación manual.
+
+En **Gestionar reglas → Autodetect** puedes elegir una **Duración de la caché** de 24 horas a un año. El valor predeterminado es 24 horas. Las páginas claras en caché pueden empezar a oscurecerse durante la carga. Busca por dominio o ruta y usa **Eliminar** para volver a evaluar una dirección en la próxima visita. **Limpiar caché** pide confirmación para borrar todas las entradas, incluidas las decisiones manuales guardadas por versiones anteriores. Los parámetros forman parte de la dirección que se guarda en la caché local. Las pestañas de incógnito y las direcciones con fragmentos se evalúan sin usar la caché. Las copias de seguridad omiten la caché.
+
+Al cerrar **Autodetect** o **Valores predeterminados de las reglas** con cambios pendientes, aparece una confirmación para descartarlos.
+
 En un alcance existente, el tema, el nivel de separadores y los cambios de interruptores compatibles se guardan al instante. Editar la dirección o cambiar entre web y ruta sigue requiriendo guardar. **Guardar ajustes** guarda el alcance y el tema elegidos, y conserva el estado de la regla si ya existe. Una regla nueva guardada así queda desactivada. En el popup, si cambias una sección guardada a **Web completa** y guardas, la regla del sitio sustituye a la de esa sección.
 
 El icono de papelera junto a **Guardar ajustes** muestra la regla guardada seleccionada para el nombre de host actual y pide confirmación antes de moverla a la **Papelera**. En una regla regional, el icono aparece en el host donde se guardó la regla, incluido su alias `www`. En los demás hosts cubiertos, el popup ofrece una exclusión local. Para las reglas heredadas, el icono queda deshabilitado y su ayuda indica que se pueden eliminar en **Gestionar reglas**.
@@ -85,7 +97,7 @@ Las rutas más específicas tienen prioridad. Para la misma ruta, un dominio con
 
 Para excluir la ruta actual de una web o sección activa, elige **Sección por ruta** en el panel, ajusta **Incluir subrutas** y pulsa **Excluir esta ruta**. Para otra ruta, también puedes crear una regla desactivada con **Guardar ajustes**. Si la ruta exacta ya tiene una regla activa, puedes desactivarla directamente.
 
-**Gestionar reglas** abre la lista completa en otra pestaña. Puedes buscar y ordenar por nombre o fecha de añadido, en orden ascendente o descendente. **Agrupar por dominio** muestra grupos plegables con el botón **Expandir todos / Contraer todos**. La fecha aparece cuando está guardada en la regla.
+**Gestionar reglas** abre la lista completa en otra pestaña. Puedes buscar y ordenar por nombre o fecha de añadido, en orden ascendente o descendente. **Agrupar por dominio** muestra grupos plegables con el botón **Expandir todos / Contraer todos**. El buscador y los filtros siguen visibles al recorrer las reglas si hay espacio para la lista. La fecha aparece cuando está guardada en la regla.
 
 **Eliminar** mueve la regla a la **Papelera**, después del listado de reglas guardadas. **Eliminar grupo** pide confirmación antes de mover todas las reglas de un grupo a la papelera, incluidas las ocultas por la búsqueda. Puedes recuperarlas con sus ajustes, usar **Eliminar definitivamente** en una entrada individual o elegir **Vaciar papelera**. El borrado definitivo pide confirmación. Si ya existe una regla para el mismo alcance, la copia eliminada se queda en la papelera al intentar restaurarla.
 

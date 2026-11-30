@@ -145,11 +145,12 @@ test('captured site assets retain pinned bytes and fixture resource delivery sem
   const manifest = JSON.parse(await readFile(new URL('sources.json', base), 'utf8'));
   assert.ok(manifest.length >= 20);
   for (const asset of manifest) {
-    assert.match(asset.file, /^[\w-]+\.(svg|png|gif|jpg|jpeg|webp)$/);
+    assert.match(asset.file, /^[\w-]+\.(svg|png|gif|jpg|jpeg|webp|woff2)$/);
     const bytes = await readFile(new URL(asset.file, base));
     assert.equal(bytes.length, asset.bytes, asset.file);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256, asset.file);
     if (asset.file.endsWith('.svg')) assert.doesNotMatch(bytes.toString(), /<script\b|\bon\w+\s*=/i);
+    if (asset.file.endsWith('.woff2')) assert.equal(bytes.subarray(0, 4).toString(), 'wOF2');
   }
   const css = await readFile(new URL('../fixtures/diagnostics/site-elements.css', import.meta.url), 'utf8');
   assert.match(css, /data:image\/svg\+xml,/); // Embedded paint must stay embedded, as in the reported CSS.

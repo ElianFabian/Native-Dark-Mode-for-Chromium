@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Android Developers header and menu contrast</title>
+<style>
+  @font-face { font-family: 'Material Icons'; src: url("site-assets/android-material-icons.woff2") format("woff2"); font-display: block; }
+  body { margin: 0; background: white; color: #202124; font: 16px system-ui; }
+  header, .content-control { display: flex; align-items: center; gap: 12px; padding-inline: 24px; background: white; height: 48px; }
+  picture img { display: block; width: 137px; height: 32px; }
+  nav { display: flex; align-items: center; height: 48px; background: transparent; }
+  button { box-sizing: border-box; display: grid; place-items: center; padding: 0; width: 54px; height: 48px;
+    background: transparent; border: 0; color: #5f6368; font: inherit; }
+  button::before { content: "arrow_drop_down"; color: #5f6368; font: 24px/1 "Material Icons"; }
+  button:hover::before { color: #494d51; }
+  button:focus-visible { outline: 2px solid #4285f4; }
+  button[aria-expanded="true"]::before { transform: rotate(180deg); }
+</style>
+<header id="android-header">
+  <a href="#home"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="site-assets/android-developers-dark.png">
+    <img id="android-wordmark" alt="Android Developers" src="site-assets/android-developers-light.png">
+  </picture></a>
+  <nav aria-label="Primary">
+    <a href="#blog">Blog</a>
+    <button type="button" id="android-menu-button" aria-haspopup="menu" aria-expanded="false" aria-label="Dropdown menu for Blog"></button>
+    <button type="button" id="android-disabled-button" aria-haspopup="menu" aria-label="Disabled menu" disabled></button>
+  </nav>
+</header>
+<div class="content-control">
+  <a href="#in-content"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="site-assets/android-developers-dark.png">
+    <img id="android-content-picture" alt="Android Developers in article" src="site-assets/android-developers-light.png">
+  </picture></a>
+</div>
+<script type="module">
+  const button = document.querySelector('#android-menu-button');
+  button.addEventListener('click', () => button.setAttribute('aria-expanded', button.getAttribute('aria-expanded') === 'false'));
+  await Promise.all([document.fonts.load('24px "Material Icons"'), ...Array.from(document.images, image => image.decode())]);
+  document.documentElement.dataset.fixtureReady = 'yes';
+</script>
+</html>

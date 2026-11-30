@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Autodetect paint controls</title>
+<script>
+  const variant = new URLSearchParams(location.search).get('paint');
+  document.documentElement.className = variant ?? 'light';
+  if (variant === 'light-with-code-blocks' || variant === 'light-with-dark-panels') {
+    document.documentElement.classList.add('light-next-to-code');
+  }
+  if (variant?.endsWith('-short-carousel')) {
+    document.documentElement.classList.add(variant.replace('-short-carousel', '-carousel'));
+  }
+</script>
+<style>
+  body { margin: 0; background: #fafafa; color: #232323; font: 16px system-ui; }
+  header { background: #161616; color: white; padding: 12px; }
+  main { padding: 24px; min-height: 85vh; }
+  button { background: #eee; border: 1px solid #ccc; color: #222; }
+  html.dark { background: white; }
+  .dark body { background: #18212a; color: #eee; }
+  .mixed main { background: linear-gradient(90deg, #171717 50%, #fafafa 50%); }
+  .media { display: none; }
+  .light-with-media .media { display: block; position: absolute; right: 0; top: 40vh; width: 32vw; height: 50vh; background: #e1e5ee; }
+  .light-with-media body { background: oklch(.96 .01 235); }
+  .promo, .hero, .cookie-strip, .modal-scrim, .dialog-action, .hero-sections, .hero-sections footer { display: none; }
+  :is(.light-with-promo, .light-with-tall-promo, .light-with-dialog, .light-with-tall-dialog) body { background: #f2f2f2; }
+  :is(.light-with-promo, .light-with-tall-promo, .light-with-dialog, .light-with-tall-dialog) main { background: #fff; }
+  :is(.light-with-promo, .light-with-tall-promo) .promo { display: block; position: absolute; inset: 14vh 0 auto; height: 30vh; background: #000; color: #fff; }
+  .light-with-tall-promo .promo { height: 38vh; }
+  :is(.light-with-dialog, .light-with-tall-dialog) .modal-scrim { display: grid; place-items: center; position: fixed; inset: 0 0 auto; height: 64vh; background: #0008; }
+  .modal-scrim iframe { width: 60vw; height: 36vh; background: #fff; border: 0; }
+  .light-with-tall-dialog .modal-scrim { height: 79vh; }
+  .light-with-tall-dialog .modal-scrim iframe { position: absolute; top: 14vh; width: 36vw; height: 24vh; }
+  .light-with-dialog .dialog-action { display: block; position: absolute; left: 78vw; top: 92vh; width: 6vw; height: 4vh; background: #b70120; color: #fff; }
+  .light-after-hero body { background: #fff; }
+  .light-after-hero main { background: #fff; }
+  :is(.light-after-hero, .dark-after-hero, .bare-after-hero) header { display: none; }
+  :is(.light-after-hero, .dark-after-hero, .bare-after-hero) .hero { display: block; height: 77vh; background: #000; color: #fff; }
+  .hero-card { width: 45%; margin: auto; padding: 1rem; background: linear-gradient(#242831bf, #14161a8c); backdrop-filter: blur(8px); }
+  :is(.light-after-hero, .dark-after-hero) .cookie-strip { display: block; position: fixed; inset: auto 0 0; height: 7.4vh; background: #000; color: #fff; }
+  .dark-after-hero body { background: #18212a; color: #eee; }
+  :is(.light-after-tall-hero, .white-footer-after-hero, .visible-white-footer) body { background: #fff; }
+  :is(.light-after-tall-hero, .white-footer-after-hero, .visible-white-footer) :is(header, main:not(.hero-sections)) { display: none; }
+  :is(.light-after-tall-hero, .white-footer-after-hero, .visible-white-footer) .hero-sections { display: block; padding: 0; }
+  :is(.light-after-tall-hero, .white-footer-after-hero) .cookie-strip { display: block; position: fixed; inset: auto 0 0; height: 12vh; background: #000; color: #fff; }
+  .hero-sections .leading-layer { height: 92vh; background: #000; color: #fff; }
+  .hero-sections :is(.following-layer, footer) { min-height: 65vh; background: #fff; color: #111; }
+  :is(.white-footer-after-hero, .visible-white-footer) .following { display: none; }
+  :is(.white-footer-after-hero, .visible-white-footer) footer { display: block; }
+  .visible-white-footer .leading-layer { height: 77vh; }
+  .image-hero, .deep-products { display: none; }
+  :is(.light-after-image-hero, .dark-after-image-hero) header { height: 15vh; box-sizing: border-box; }
+  :is(.light-after-image-hero, .dark-after-image-hero) main:not(.deep-products) { display: none; }
+  :is(.light-after-image-hero, .dark-after-image-hero) .image-hero {
+    display: block; height: 47vh; background: center / cover no-repeat url('diagnostics/autodetect-image-hero.svg');
+  }
+  :is(.light-after-image-hero, .dark-after-image-hero) .deep-products { display: block; padding: 0; }
+  .deep-stack { width: 68%; }
+  .deep-stack div { min-height: 43vh; }
+  .dark-after-image-hero .deep-products { background: #18212a; color: #eee; }
+  .positioned-artwork { display: none; }
+  :is(.light-around-positioned-image, .dark-after-positioned-image) header { height: 22vh; box-sizing: border-box; }
+  :is(.light-around-positioned-image, .dark-after-positioned-image) main:not(.positioned-artwork) { display: none; }
+  :is(.light-around-positioned-image, .dark-after-positioned-image) .positioned-artwork {
+    display: block; padding: 0; background: #f9f7f5;
+  }
+  .positioned-hero { position: relative; height: 49vh; }
+  .positioned-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .positioned-hero h1 { position: relative; width: 65%; margin: 0 auto; color: white; }
+  .positioned-promo { height: 11.4vh; margin: 5vh auto 2vh; width: 67%; background: #3fc8eb; }
+  .positioned-cards { width: 67%; height: 7vh; margin: auto; background: #38333b; color: white; }
+  .dark-after-positioned-image .positioned-artwork { background: #18212a; }
+  .landing-media, .landing-main { display: none; }
+  :is(.light-after-video, .dark-after-video, .light-after-carousel, .dark-after-carousel) :is(header, main:not(.landing-main)) { display:none; }
+  :is(.light-after-video, .dark-after-video, .light-after-carousel, .dark-after-carousel) .landing-main {
+    display:block; color:#4d5466; background:#fff; padding:0;
+  }
+  :is(.light-after-video, .dark-after-video) .video-leading {
+    display:block; position:relative; z-index:0; height:78.8vh; background:rgba(29,71,100,.76); color:white;
+  }
+  .video-leading video { position:absolute; inset:0; z-index:-1; width:100%; height:100%; background:center/cover url('diagnostics/autodetect-image-hero.svg'); }
+  .video-leading h1, .carousel-leading h1 { margin: 0; }
+  :is(.light-after-video, .dark-after-video) body { background:#fff; }
+  :is(.light-after-carousel, .dark-after-carousel) .carousel-leading {
+    display:block; margin-top:12.8vh; height:100vh; background:center/cover url('diagnostics/autodetect-image-hero.svg'); color:white;
+  }
+  :is(.light-after-short-carousel, .dark-after-short-carousel) .carousel-leading { margin-top: 128px; }
+  .landing-main h2 { margin:0; padding-top:130px; }
+  :is(.dark-after-video, .dark-after-carousel) .landing-main { background:#16202a; color:white; }
+  :is(.light-body-tile, .dark-body-tile) body {
+    background:#eee url('diagnostics/site-assets/luma-body-tile.png') repeat; color:#333;
+  }
+  .dark-body-tile body { background-image:url('diagnostics/autodetect-dark-tile.png'); }
+  .gradient-landing, .centered-login, .code-example { display: none; }
+  :is(.light-gradient, .dark-gradient) :is(header, main) { display: none; }
+  :is(.light-gradient, .dark-gradient) .gradient-landing {
+    display: block; position: relative; min-height: 100vh;
+    background: linear-gradient(115deg, #f9f6ff, #fffcf2); padding: 1px 2rem;
+  }
+  .light-gradient .gradient-landing::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,0) 75%, white 97%);
+  }
+  .dark-gradient .gradient-landing { background: linear-gradient(#171923, #102039); color: white; }
+  :is(.light-login-artwork, .dark-login-artwork) :is(header, main) { display: none; }
+  :is(.light-login-artwork, .dark-login-artwork) body {
+    min-height: 100vh; padding-top: 12vh; box-sizing: border-box;
+    background: #f8f9fa url('diagnostics/autodetect-image-hero.svg') center/cover no-repeat;
+  }
+  :is(.light-login-artwork, .dark-login-artwork) .centered-login {
+    display: block; width: min(600px, 47vw); min-height: 67vh; margin: auto; box-sizing: border-box;
+    padding: 24px; background: white; color: #262930;
+  }
+  .dark-login-artwork .centered-login { background: #171923; color: white; }
+  .light-legacy-canvas body { background: #c0c0c0; }
+  .light-legacy-canvas main { margin: auto; max-width: 40vw; background: #ffffe8; }
+  .light-next-to-code header {
+    box-sizing: border-box; height: 33vh;
+    background: url('diagnostics/autodetect-image-hero.svg') center/cover, linear-gradient(white, #e6ebff);
+  }
+  .light-next-to-code .code-example {
+    display: block; position: absolute; inset: 68vh 32vw auto; height: 19vh; background: #141414; color: white;
+  }
+  .code-example.following-code, .panel-example { display: none; }
+  :is(.light-with-code-blocks, .light-with-dark-panels) body { background: #f8fafc; color: #475569; }
+  :is(.light-with-code-blocks, .light-with-dark-panels) header {
+    background: url('diagnostics/site-assets/jitpack-hero-watermark.svg') 10px center / contain no-repeat,
+      linear-gradient(135deg, #1a1a2e, #16213e 40%, #0f3460);
+  }
+  .light-with-code-blocks .code-example, .light-with-dark-panels .panel-example {
+    display: block; position: absolute; inset: 66.7vh auto auto 36vw;
+    box-sizing: border-box; width: 705px; max-width: 45vw; height: 20.2vh;
+    margin: 0; padding: 1rem; background: #141414; color: white;
+  }
+  .light-with-code-blocks .following-code, .light-with-dark-panels .following-panel { top: 92vh; }
+  .light-with-dark-panels .code-example { display: none; }
+  @media (max-width: 1400px) {
+    .light-with-code-blocks .code-example, .light-with-dark-panels .panel-example {
+      left: 27.5vw; max-width: 60vw;
+    }
+  }
+  .late-content body { background: #171923; color: white; }
+  .late-content.ready body { background: white; color: #232323; }
+  .popup-recheck body { background: #171923; color: white; }
+  .popup-recheck.ready body { background: white; color: #232323; }
+  .inline-slide, .slide-links, .slide-placeholder, .after-slide { display: none; }
+  :is(.light-after-inline-slide, .dark-after-inline-slide) :is(header, main) { display: none; }
+  :is(.light-after-inline-slide, .dark-after-inline-slide) .inline-slide { display: block; height: 79.4vh; }
+  .inline-slide img { display: block; position: relative; width: 100%; height: 100%; object-fit: cover; }
+  :is(.light-after-inline-slide, .dark-after-inline-slide) .slide-links {
+    display: block; height: 20.5vh; background: #1d8ea6;
+  }
+  :is(.light-after-inline-slide, .dark-after-inline-slide) .slide-placeholder { display: block; height: 1px; }
+  :is(.light-after-inline-slide, .dark-after-inline-slide) .after-slide { display: block; padding-top: 4.4vh; }
+  .reading-surface { margin: auto; width: 61vw; min-height: 110vh; background: white; color: #555; }
+  .dark-after-inline-slide .reading-surface { background: #171923; color: white; }
+  .reading-column, .consent-overlay, .reading-column-promo, .reading-column-inset, .watermark-leading, .watermark-reading { display: none; }
+  :is(.light-under-consent, .dark-under-consent, .light-with-gutters) :is(header, main) { display: none; }
+  :is(.light-under-consent, .dark-under-consent, .light-with-gutters) body { background: #3664b7; }
+  :is(.light-under-consent, .dark-under-consent, .light-with-gutters) .reading-column {
+    display: block; width: 75vw; min-height: 130vh; margin: auto; background: white;
+  }
+  :is(.light-under-consent, .dark-under-consent, .light-with-gutters) .reading-column-promo {
+    display: block; height: 32vh; background: #171923; color: white;
+  }
+  :is(.light-under-consent, .dark-under-consent, .light-with-gutters) .reading-column-inset {
+    display: block; position: absolute; top: 83vh; left: 13vw; width: 54vw; height: 7vh;
+    background: #171923; color: white;
+  }
+  .dark-under-consent .reading-column { background: #171923; color: white; }
+  :is(.light-under-consent, .dark-under-consent) .consent-overlay {
+    display: grid; place-items: center; position: fixed; inset: 0;
+  }
+  .consent-scrim { position: fixed; inset: 0; background: black; opacity: .6; }
+  .consent-panel { position: relative; width: 27vw; height: 60vh; background: white; color: black; }
+  :is(.light-after-watermark, .dark-after-watermark) :is(header, main) { display: none; }
+  :is(.light-after-watermark, .dark-after-watermark) .watermark-leading {
+    display: block; box-sizing: border-box; height: 342px; padding: 66px 3rem; color: white;
+    background-image: url('diagnostics/site-assets/jitpack-hero-watermark.svg'), linear-gradient(135deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%);
+    background-size: contain, auto;
+    background-position: 10px 50%, 0% 0%;
+    background-repeat: no-repeat, repeat;
+  }
+  :is(.light-after-watermark, .dark-after-watermark) .watermark-reading {
+    display: block; min-height: 80vh; box-sizing: border-box; padding: 100px 3rem;
+  }
+  .watermark-reading h1 { margin: 0; }
+  .dark-after-watermark .watermark-reading { background: #171923; color: white; }
+</style>
+<header>Dark header</header>
+<section class="hero"><div class="hero-card">Decorative hero</div></section>
+<main>
+  <h1>Autodetect paint controls</h1>
+  <button>Border sample</button>
+  <img class="media" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%235b6477' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+  <div class="promo">Promotional strip</div>
+  <button class="dialog-action" type="button">Action</button>
+</main>
+<main class="hero-sections">
+  <section><div class="leading-layer"><div class="hero-card">Tall decorative hero</div></div></section>
+  <section class="following"><div class="following-layer"><h2>Light content below the hero</h2></div></section>
+  <footer>Light footer after dark content</footer>
+</main>
+<section class="image-hero" aria-label="Image-led promotion"></section>
+<main class="deep-products">
+  <div class="deep-stack"></div>
+  <script>
+    let wrapper = document.querySelector('.deep-stack');
+    for (let i = 0; i < 14; i++) wrapper = wrapper.appendChild(document.createElement('div'));
+    wrapper.textContent = 'Product details on the page canvas';
+  </script>
+</main>
+<main class="positioned-artwork">
+  <div class="positioned-hero">
+    <img alt="" src="diagnostics/autodetect-image-hero.svg">
+    <h1>Plan your journey</h1>
+  </div>
+  <div class="positioned-promo">Promotion</div>
+  <div class="positioned-cards">Destination links</div>
+</main>
+<div class="landing-media video-leading"><video muted aria-hidden="true"></video><h1>Video introduction</h1></div>
+<div class="landing-media carousel-leading"><h1>Carousel introduction</h1></div>
+<main class="landing-main"><h2>Information below the introduction</h2></main>
+<div class="gradient-landing"><h1>Light color field</h1></div>
+<div class="centered-login">
+  <h1>Member login</h1>
+  <form><label>Password <input type="password"></label></form>
+</div>
+<pre class="code-example"><code>Sample command</code></pre>
+<pre class="code-example following-code"><code>Next sample command</code></pre>
+<div class="panel-example">Dark panel</div>
+<div class="panel-example following-panel">Another dark panel</div>
+<section class="inline-slide"><img alt="" src="diagnostics/autodetect-image-hero.svg"></section>
+<section class="slide-links" aria-label="Promoted sections"></section>
+<section class="slide-placeholder"></section>
+<section class="after-slide"><div><div><div class="reading-surface">Information below the slide and promoted links</div></div></div></section>
+<article class="reading-column">
+  <div class="reading-column-promo">Featured content</div>
+  Public article list
+  <div class="reading-column-inset">Related content</div>
+</article>
+<div class="consent-overlay">
+  <div class="consent-scrim"></div>
+  <div>
+    <div class="consent-panel" role="dialog" aria-label="Privacy choices">Consent options</div>
+  </div>
+  <div role="dialog" hidden>Inactive settings panel</div>
+</div>
+<div class="watermark-leading"><h1>Package repository</h1></div>
+<div class="watermark-reading"><h1>Build instructions</h1></div>
+<aside class="cookie-strip">Bottom overlay</aside>
+<div class="modal-scrim"><iframe title="Transient overlay" srcdoc="<p>Example overlay content</p>"></iframe></div>
+<nav aria-label="Authored fixture variants">
+  <a href="?paint=light-with-promo">Dark promotional strip</a>
+  <a href="?paint=light-with-dialog">Partial scrim with iframe</a>
+  <a href="?paint=light-after-hero">White section below dark hero</a>
+  <a href="?paint=dark-after-hero">Dark section below dark hero</a>
+</nav>
+<script>
+  if (variant === 'late-content') {
+    addEventListener('load', () => setTimeout(() => document.documentElement.classList.add('ready'), 350), { once: true });
+  }
+</script>
+</html>

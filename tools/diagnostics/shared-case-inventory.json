@@ -2,8 +2,15 @@
   "format": "shared-rendering-expected-variants",
   "version": 1,
   "cases": {
-    "fixed-artwork-hero": [["chromium", "off", null], ["chromium", "maximum", null]],
-    "primeit-job-card": [["chromium", "off", null], ["chromium", "maximum", null]],
+    "amazon-haul-backdrop": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "amazon-signin-wordmark": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "wrapped-article-card": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "layered-content-contrast": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "luma-canvas-tile": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "luma-illustrated-card": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "android-header-contrast": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "fixed-artwork-hero": [["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null], ["chromium", "off", null], ["chromium", "maximum", null]],
+    "primeit-job-card": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "primeit-intranet-canvas": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "side-illustration": [
       ["chromium", "off", null], ["chromium", "maximum", null],
@@ -15,8 +22,8 @@
       ["soft", "off", null], ["soft", "maximum", null],
       ["contrast", "off", null], ["contrast", "maximum", null]
     ],
-    "voicechooser-oklab": [["chromium", "off", null], ["chromium", "maximum", null]],
-    "tintype-sticky-header": [["chromium", "off", null], ["chromium", "maximum", null]],
+    "voicechooser-oklab": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "tintype-sticky-header": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "compact-external-glyphs": [
       ["chromium", "off", null],
       ["chromium", "maximum", null],

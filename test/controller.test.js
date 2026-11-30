@@ -10,7 +10,7 @@ function fixture({ commandError, attachError, scriptLoaded = true, staleScript =
       get: async key => ({ [key]: data[key] }),
       set: async value => Object.assign(data, value)
     } },
-    action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
+    action: { getBadgeText: async () => 'auto', setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
     tabs: {
       get: async () => ({ url }),
       sendMessage: async (...args) => {
@@ -34,7 +34,7 @@ function fixture({ commandError, attachError, scriptLoaded = true, staleScript =
   };
   const controller = new DarkModeController(api);
   const apply = (tabId, enabled, automatic = false) => controller.reconcile(tabId, () => ({ enabled }), automatic);
-  return { controller, apply, calls };
+  return { api, controller, apply, calls };
 }
 
 test('enables the filter, clears the override and detaches when disabled', async () => {
@@ -54,6 +54,43 @@ test('a theme the page could not apply is not reported active', async () => {
   await assert.rejects(controller.reconcile(7, () => ({ enabled: true, preset: 'soft' }), false),
     /could not be applied/);
   assert.deepEqual(await controller.read(7), { enabled: false });
+});
+
+test('Autodetect can apply a custom theme after a Native attach error', async () => {
+  const { controller } = fixture({ attachError: 'Debugger unavailable' });
+  const autodetect = { enabled: true, autodetectUrl: 'https://example.org/', probe: async () => true };
+  assert.match((await controller.reconcile(7, () => autodetect, true)).error, /Debugger unavailable/);
+  const state = await controller.reconcile(7, () => ({ ...autodetect, preset: 'soft' }), true);
+  assert.equal(state.enabled, true);
+  assert.equal(state.preset, 'soft');
+  assert.equal(state.error, undefined);
+});
+
+test('restores a missing automatic badge on reconciliation and tab activation', async () => {
+  const { api, controller, calls } = fixture();
+  const address = 'https://example.org/';
+  let badge = '';
+  let badgeWrites = 0;
+  api.action.getBadgeText = async () => badge;
+  api.action.setBadgeText = async ({ text }) => { badge = text; badgeWrites++; };
+  const apply = () => controller.reconcile(7, () => ({ enabled: true, preset: 'soft', autodetectUrl: address }), true);
+  await apply();
+  badge = '';
+  await apply();
+  assert.equal(badge, 'auto');
+  assert.equal(badgeWrites, 2);
+
+  badge = '';
+  calls.length = 0;
+  api.tabs.get = async () => ({ url: address + 'other', status: 'complete' });
+  await controller.tabActivated(7);
+  assert.equal(badge, '');
+  api.tabs.get = async () => ({ url: address, status: 'complete' });
+  await controller.tabActivated(7);
+  await controller.tabActivated(7);
+  assert.equal(badge, 'auto');
+  assert.equal(badgeWrites, 3);
+  assert.deepEqual(calls, []);
 });
 
 test('intense background attenuation applies only to a Simulated Native rule that opts in', async () => {

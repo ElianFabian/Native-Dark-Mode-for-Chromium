@@ -19,6 +19,8 @@
   nav[data-open] { transform:translate3d(0,0,0); pointer-events:auto; }
   nav.narrow { width:min(320px,100vw); }
   main > header { height:90vh; background:#54e50d; display:grid; place-items:center; }
+  main > section { background:#fff; min-height:15vh; padding:16px 24px; }
+  main > section h2 { margin:0; }
   .job-copy { width:min(980px,80vw); }
   .job-copy h3 { margin:0; color:#fff; font:700 52px/1.2 Montserrat,Helvetica,Arial,sans-serif; }
   nav a { display:block; width:max-content; max-width:100%; color:inherit; font-weight:700; margin:.45em; text-decoration:none; }
@@ -43,7 +45,7 @@
   <header id="hero">
     <div class="job-copy"><h3>Android Developer</h3><span>España · Jornada completa</span></div>
   </header>
-  <section><h2>Detalles de la oferta</h2></section>
+  <section id="job-details"><h2>Detalles de la oferta</h2></section>
 </main>
 <script>
   const nav = document.querySelector('nav');

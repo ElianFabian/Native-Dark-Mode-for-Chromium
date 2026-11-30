@@ -52,9 +52,9 @@
   }
 
   const palettes = {
-    soft: { base: '#252a34', surface: '#303745', raised: '#3b4454', text: '#f0f3f8', link: '#b5dcff',
+    soft: { base: '#252a34', surface: '#303745', raised: '#3b4454', accentSurface: '#465269', text: '#f0f3f8', link: '#b5dcff',
       border: '#929eaf', accent: '#ffc3d0', badge: '#61243a' },
-    contrast: { base: '#080a0e', surface: '#11151d', raised: '#19212d', text: '#ffffff', link: '#c5e5ff',
+    contrast: { base: '#080a0e', surface: '#11151d', raised: '#19212d', accentSurface: '#303c50', text: '#ffffff', link: '#c5e5ff',
       border: '#c2ccdc', accent: '#ffd4de', badge: '#54172d' }
   };
   const marker = 'data-native-dark-mode-paint';
@@ -325,6 +325,7 @@
       `:root body { background-color: ${colors.surface} !important; ${backdrop(colors.surface)} !important; }`,
       paint('surface', `background-color: ${colors.surface} !important; ${backdrop(colors.surface)}`),
       paint('raised', `background-color: ${colors.raised} !important; ${backdrop(colors.raised)}`),
+      paint('accent-surface', `background-color: ${colors.accentSurface} !important; ${backdrop(colors.accentSurface)}`),
       paint('gradient', 'background-image: none'),
       paint('gradient', `background-color: ${colors.surface} !important; ${backdrop(colors.surface)}`),
       paint('backdrop-shadow', 'box-shadow: none'),
@@ -386,12 +387,19 @@
     return Number(alpha) > .2 && red * .213 + green * .715 + blue * .072 > 150;
   }
 
-  function paletteFade(image) {
-    const stops = [...image.matchAll(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/g)];
-    if (!stops.some(stop => Number(stop[4]) < 1)) return null;
+  function paletteGradient(image) {
+    if (!image.includes('gradient(') || image.length > 4096 ||
+        image.match(/[\w-]+(?=\()/g).some(name => !gradientFunction.test(name))) return null;
+    const stops = [...image.matchAll(gradientStop)];
+    const colors = stops.map(([value]) => chromiumSrgb(value));
+    if (colors.some(color => !color) || !colors.some(color => isLightColor([null, ...color]))) return null;
+    // Extend the legacy RGB policy to modern neutral fills without flattening colored artwork.
+    if (stops.some(([value]) => !srgb(value)) && colors.some(([r, g, b, alpha]) =>
+      alpha && (Math.min(r, g, b) < 150 || Math.max(r, g, b) - Math.min(r, g, b) > 24))) return null;
+    if (!colors.some(color => color[3] < 1)) return 'none';
     // Preserve the gradient geometry and opacity while matching the themed backdrop.
-    return image.replace(/rgba?\(\d+, \d+, \d+(?:, ([\d.]+))?\)/g,
-      (_, alpha = 1) => `rgb(var(--native-dark-mode-backdrop-rgb) / ${alpha})`);
+    let index = 0;
+    return image.replace(gradientStop, () => `rgb(var(--native-dark-mode-backdrop-rgb) / ${colors[index++][3]})`);
   }
 
   const backdropShadowPattern = /(?:^|,\s*)rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\) 0px 0px 0px ([\d.]+)px(?=,|$)/g;
@@ -442,6 +450,11 @@
     const style = getComputedStyle(element);
     paletteRepairs.delete(element);
     paletteFades.delete(element);
+    const fixedArtwork = fixedArtworkBackdropPaint(element, style);
+    if (fixedArtwork) {
+      paletteRepairs.set(element, [fixedArtwork, []]);
+      return 'fixed-artwork-backdrop';
+    }
     const pagination = paginationDotRoles(element, style);
     if (pagination) return pagination;
     const raised = trackRaisedLink(element, style);
@@ -469,7 +482,7 @@
       element.closest(interactive);
     if (coloredControl === element && element.matches('a[href]:not([aria-disabled="true"])') &&
         element.textContent.trim().length <= 80) {
-      // Match a text-only tile, allowing single-child wrappers around its label.
+      // Match a text-only tile or a tile whose font glyph inherits the label ink.
       let label = element;
       let labelStyle = style;
       while (label.childElementCount === 1 && label.textContent.trim() === label.firstElementChild.textContent.trim()) {
@@ -477,7 +490,8 @@
         labelStyle = getComputedStyle(label);
         if (labelStyle.backgroundImage !== 'none' || chromiumSrgb(labelStyle.backgroundColor)?.[3] !== 0) break;
       }
-      if (label instanceof HTMLElement && !label.childElementCount && label.textContent.trim()) {
+      if (filledFontActionSurface(element, style, solid)) roles.push('light-card-label');
+      else if (label instanceof HTMLElement && !label.childElementCount && label.textContent.trim()) {
         const ink = chromiumSrgb(labelStyle.webkitTextFillColor);
         if ((label === element || (labelStyle.backgroundImage === 'none' &&
             chromiumSrgb(labelStyle.backgroundColor)?.[3] === 0)) &&
@@ -486,11 +500,10 @@
     }
     if (fillStrip) paletteFades.set(element, 'none');
     else if (svgBackground) paletteFades.set(element, svgBackground.image);
-    else if (image.includes('gradient(') && !/(?:url|image-set|cross-fade|image|paint|element)\(/i.test(image) &&
-        [...image.matchAll(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/g)].some(isLightColor)) {
-      const fade = paletteFade(image);
-      if (fade) paletteFades.set(element, fade);
-      else roles.push('gradient');
+    else if (!style.backgroundClip.includes('text')) {
+      const gradient = paletteGradient(image);
+      if (gradient === 'none') roles.push('gradient');
+      else if (gradient) paletteFades.set(element, gradient);
     }
     // A wide, unblurred outer shadow can act as a separate page background.
     const backdropShadows = style.boxShadow.matchAll(backdropShadowPattern);
@@ -498,9 +511,13 @@
       roles.push('backdrop-shadow');
     }
     const background = backgroundColor.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/);
+    const colors = palettes[preset];
+    const translucent = paletteTranslucentSurface(element, style, backgroundColor, colors);
     if (!coloredControl && element !== document.documentElement && background && Number(background[4] ?? 1) > 0.05) {
       const lightness = Number(background[1]) * .213 + Number(background[2]) * .715 + Number(background[3]) * .072;
-      roles.push(lightness > 180 ? 'surface' : 'raised');
+      if (solid && (isBroadAccentSection(element, style, solid) || pointerCardHoverBacking(element, style, solid)))
+        roles.push('accent-surface');
+      else roles.push(lightness > 180 ? 'surface' : 'raised');
     } else if (!background && backgroundColor && !/\/\s*0(?:\.0+)?%?\s*\)$/.test(backgroundColor)) {
       // Wide-gamut colors can be serialized as color(), lab(), or oklch().
       roles.push('surface');
@@ -509,12 +526,17 @@
     if (emphasizeSeparators && raised && !borderSides.length &&
         style.borderImageSource === 'none' && !hasPaintedOutline(style)) roles.push('raised-link');
     const pseudoPaint = decorativeSolidPaint(element, style);
+    pseudoPaint.push(...selectedTabFill(element, style));
     if (isHeadingBackground(element) || isShallowDivider(element)) pseudoPaint.push(...headingPseudoGradients(element));
-    let artworkPaint = '';
-    const colors = palettes[preset];
-    const surface = roles.includes('surface') ? colors.surface : roles.includes('raised') ? colors.raised : null;
+    let artworkPaint = translucent ? `background-color: ${rgba(translucent)} !important; --native-dark-mode-backdrop-rgb: ${translucent.slice(0, 3).join(' ')} !important;` : '';
+    const imageVeil = paleImageVeil(element, style);
+    if (imageVeil) artworkPaint += `background-image: ${imageVeil.image} !important;`;
+    const cardVeil = illustratedLinkVeil(element, style);
+    if (cardVeil) artworkPaint += `background-image: ${cardVeil.image} !important; background-blend-mode: normal !important;`;
+    const surface = roles.includes('accent-surface') ? colors.accentSurface :
+      roles.includes('surface') ? colors.surface : roles.includes('raised') ? colors.raised : null;
     const ink = surface?.slice(1).match(/../g).map(channel => parseInt(channel, 16));
-    const darkened = ink && [...ink, 1];
+    const darkened = translucent ?? (ink && [...ink, 1]);
     const cardPaint = separatedCardPaint(element, style, solid ?? chromiumSrgb(backgroundColor),
       darkened ?? colors.surface.slice(1).match(/../g).map(channel => parseInt(channel, 16)).concat(1));
     if (cardPaint) artworkPaint += `background-color: ${rgba(cardPaint.surface)} !important;` +
@@ -645,7 +667,7 @@
         textDecorationStyle: style.textDecorationStyle, textDecorationThickness: style.textDecorationThickness,
         textUnderlineOffset: style.textUnderlineOffset,
         ...(style.backgroundImage !== 'none' ? Object.fromEntries([
-          'backgroundPositionX', 'backgroundPositionY', 'backgroundOrigin', 'backgroundClip',
+          'backgroundPosition', 'backgroundPositionX', 'backgroundPositionY', 'backgroundOrigin', 'backgroundClip',
           'filter', 'transform', 'opacity', 'mixBlendMode'
         ].map(property => [property, style[property]])) : {}),
         ...(style.content.startsWith('url(') ? Object.fromEntries([
@@ -756,6 +778,72 @@
       return rgba(transformed);
     });
     return safe && changed ? result : null;
+  }
+
+  function paleImageVeil(element, style) {
+    const image = style.backgroundImage;
+    if (!image.startsWith('linear-gradient(') || image.length > 4096 || style.backgroundBlendMode !== 'normal, normal' ||
+        style.opacity !== '1' || style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
+        element.style.getPropertyPriority('background-image') === 'important') return null;
+    const match = /^(linear-gradient\(.+\)), (url\("[^"]+"\))$/.exec(image);
+    if (!match) return null;
+    const sameLayers = value => {
+      const [first, second] = value.split(', ');
+      return second === undefined || first === second;
+    };
+    if (!sameLayers(style.backgroundSize) || !sameLayers(style.backgroundPosition) ||
+        !sameLayers(style.backgroundRepeat) || !sameLayers(style.backgroundClip) ||
+        style.backgroundClip.includes('text') || !sameLayers(style.backgroundOrigin)) return null;
+    const colors = [...match[1].matchAll(gradientStop)].map(([stop]) => chromiumSrgb(stop));
+    if (colors.length < 2 || colors.some(ink => !ink || ink[3] < .88 ||
+        Math.min(...ink.slice(0, 3)) < 225 || Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) > 20)) return null;
+    const palette = palettes[preset];
+    const base = palette ? palette.surface.slice(1).match(/../g).map(channel => parseInt(channel, 16)) : [18, 18, 18];
+    let stop = 0;
+    const gradient = match[1].replace(gradientStop, () => rgba([...base, colors[stop++][3]]));
+    const opacity = Math.min(...colors.map(ink => ink[3]));
+    return { image: gradient + ', ' + match[2],
+      backdrop: compositeColor([...base, opacity], [255, 255, 255, 1]) };
+  }
+
+  function illustratedLinkVeil(element, style) {
+    if (style.backgroundBlendMode !== 'lighten, lighten' || style.backgroundSize !== 'cover, cover' ||
+        style.backgroundRepeat !== 'no-repeat, no-repeat' || style.opacity !== '1' ||
+        style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
+        ['background-image', 'background-blend-mode'].some(property => element.style.getPropertyPriority(property) === 'important')) return null;
+    const match = /^(url\("[^"]+"\)), linear-gradient\(to right, (rgb\([^()]+\)), (rgba\([^()]+\))\)$/.exec(style.backgroundImage);
+    if (!match || !element.closest('a[href]')) return null;
+    for (const property of ['backgroundPosition', 'backgroundOrigin', 'backgroundClip']) {
+      const [first, second] = style[property].split(', ');
+      if (first === 'text' || (second !== undefined && first !== second)) return null;
+    }
+    const base = chromiumSrgb(style.backgroundColor);
+    const start = chromiumSrgb(match[2]), end = chromiumSrgb(match[3]);
+    const pale = ink => ink && Math.min(...ink.slice(0, 3)) >= 220;
+    if (!pale(base) || !pale(start) || !pale(end) || !base[3] || end[3] < .2 || end[3] > .65) return null;
+    const content = element.childElementCount === 1 ? element.firstElementChild : element;
+    const labels = [...content.children];
+    if (labels.length !== 2 || !labels[0].matches(heading) || !labels[1].matches('p')) return null;
+    const box = element.getBoundingClientRect();
+    if (box.width <= 0) return null;
+    const range = document.createRange();
+    const right = Math.max(...labels.map(label => {
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect().right;
+    }));
+    const textEnd = Math.max(45, Math.min(100, Math.ceil((right - box.left + 20) / box.width * 100)));
+    const surface = palettes[preset]?.surface ?? '#18181c';
+    const channels = surface.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+    const shaded = opacity => rgba([...channels, opacity]);
+    if (palettes[preset]) window.addEventListener('resize', refreshIllustratedLinks);
+    return {
+      image: `linear-gradient(to right, ${shaded(.94)}, ${shaded(.86)} ${textEnd}%, ${shaded(.44)}), ${match[1]}`,
+      backdrop: compositeColor([...channels, .86], [255, 255, 255, 1])
+    };
+  }
+
+  function refreshIllustratedLinks() {
+    if (palettes[preset]) scheduleViewport();
   }
 
   const svgBackgrounds = new Map();
@@ -1177,7 +1265,7 @@
     return readableColor(transformed || original, backdrop, minimum) ?? transformed;
   }
 
-  async function sampleStaticBackground(source, width, height, size, position, repeat, inspectPixels, cdn) {
+  async function sampleStaticBackground(source, width, height, size, position, repeat, inspectPixels, cdn, maxSourceDimension = 4096) {
     const resource = await readImageResource(source, new URL(source).origin === location.origin ? 'same-origin' : 'cors') ??
       (cdn ? await readCompactCdnIcon(source, cdn) : null);
     if (!resource) return null;
@@ -1200,7 +1288,8 @@
           sourceWidth = view.getUint16(6, true); sourceHeight = view.getUint16(8, true);
         } else return null;
       }
-      if (!(sourceWidth > 0 && sourceHeight > 0) || sourceWidth > 4096 || sourceHeight > 4096 || sourceWidth * sourceHeight > 1048576) return null;
+      if (!(sourceWidth > 0 && sourceHeight > 0) || sourceWidth > maxSourceDimension ||
+          sourceHeight > maxSourceDimension || sourceWidth * sourceHeight > 1048576) return null;
       if (resource.type !== 'image/svg+xml') {
         if (!await globalThis.ImageDecoder?.isTypeSupported(resource.type)) return null;
         decoder = new ImageDecoder({ data: resource.data, type: resource.type, preferAnimation: true });
@@ -1240,10 +1329,119 @@
       // pixels. Scale only this bounded crop's evidence floor; retain the
       // single-ink and transparency checks and the artwork default elsewhere.
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      return inspectPixels ? inspectPixels(pixels, canvas.width, canvas.height) :
+      return inspectPixels ? inspectPixels(pixels, canvas.width, canvas.height, canvas, dw === iw && dh === ih) :
         solidSilhouetteInk(pixels, Math.min(16, Math.max(8, Math.ceil(canvas.width * canvas.height * .06))), 16);
     } catch { return null; }
     finally { decoder?.close(); if (objectUrl) URL.revokeObjectURL(objectUrl); }
+  }
+
+  function lightWordmarkCrop(pixels, width, height, canvas, unscaled) {
+    if (!unscaled) return '';
+    let dark = 0, transparent = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const alpha = pixels[index + 3];
+      if (alpha < 32) transparent++;
+      if (alpha < 224) continue;
+      const high = Math.max(pixels[index], pixels[index + 1], pixels[index + 2]);
+      const low = Math.min(pixels[index], pixels[index + 1], pixels[index + 2]);
+      if (high - low > 24) continue;
+      // A crop with an existing light neutral ink may be a different layer of the logo.
+      if (high > 112) return '';
+      dark++;
+    }
+    if (dark < 16 || transparent < width * height * .2) return '';
+    for (let index = 0; index < pixels.length; index += 4) {
+      const high = Math.max(pixels[index], pixels[index + 1], pixels[index + 2]);
+      const low = Math.min(pixels[index], pixels[index + 1], pixels[index + 2]);
+      if (high <= 112 && high - low <= 24) pixels.fill(232, index, index + 3);
+    }
+    canvas.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+
+  function wordmarkSpritePaint(element, style, getBackdrop) {
+    const match = /^url\("(https?:[^"\\]+)"\)$/.exec(style.backgroundImage);
+    if (!match || style.backgroundRepeat !== 'no-repeat' || style.backgroundOrigin !== 'padding-box' ||
+        !/^\d+px \d+px$/.test(style.backgroundSize) || style.opacity !== '1' || style.filter !== 'none' ||
+        style.mixBlendMode !== 'normal' || style.maskImage !== 'none' ||
+        chromiumSrgb(style.backgroundColor)?.[3] !== 0 || element.childNodes.length ||
+        element.style.getPropertyPriority('background-image') === 'important') return '';
+    const position = [style.backgroundPositionX, style.backgroundPositionY];
+    if (!position.every(value => /^(?:0|-\d+)px$/.test(value)) || position.every(value => value === '0px')) return '';
+    const link = element.parentElement;
+    if (!link?.matches('a[href][aria-label]:not([aria-disabled="true"])') || !link.getAttribute('aria-label').trim() ||
+        link.childElementCount > 3 || link.textContent.trim() ||
+        !element.matches('[class*="logo" i],[id*="logo" i]')) return '';
+    const width = element.clientWidth, height = element.clientHeight;
+    if (width < 48 || width > 160 || height < 16 || height > 48 || width < height * 2 ||
+        style.width !== `${width}px` || style.height !== `${height}px` || paintedBorderSides(style).length) return '';
+    const backdrop = getBackdrop(link);
+    if (!backdrop || luminance(backdrop) >= .18) return '';
+    const source = match[1], size = style.backgroundSize;
+    const key = JSON.stringify(['wordmark', source, width, height, size, position]);
+    const crop = cachedBackgroundSample(element, key,
+      () => sampleStaticBackground(source, width, height, size, position, 'no-repeat', lightWordmarkCrop));
+    return crop ? `background-image: url("${crop}") !important; background-position: 0 0 !important; background-size: ${width}px ${height}px !important;` : '';
+  }
+
+  function cachedBackgroundSample(element, key, sample) {
+    let entry = compactBackgrounds.get(key);
+    if (!entry) {
+      if (compactBackgrounds.size >= 128) return '';
+      if (compactBackgroundPending >= 8) {
+        if (compactBackgroundWaiters.size < 128) compactBackgroundWaiters.add(element);
+        return '';
+      }
+      entry = { done: false, value: null, users: new Set() };
+      compactBackgrounds.set(key, entry);
+      compactBackgroundPending++;
+      void compactBackgroundTask(sample)
+        .then(value => {
+          entry.value = value;
+          for (const user of entry.users) if (preset && user.isConnected && value) scheduleDirtySurface(user);
+        }).catch(() => {}).finally(() => {
+          entry.done = true;
+          entry.users.clear();
+          finishCompactBackground();
+        });
+    }
+    if (!entry.done) { entry.users.add(element); return ''; }
+    return entry.value;
+  }
+
+  function palePatternPixels(pixels) {
+    let pale = 0, muted = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const r = pixels[index], g = pixels[index + 1], b = pixels[index + 2];
+      const high = Math.max(r, g, b), low = Math.min(r, g, b);
+      if (pixels[index + 3] < 250 || high - low > 36 || low < 140) continue;
+      muted++;
+      if (low >= 210) pale++;
+    }
+    return muted >= pixels.length / 4 * .98 && pale >= pixels.length / 4 * .7;
+  }
+
+  function paleRepeatingPageBackdrop(element, style) {
+    if (style.backgroundRepeat !== 'repeat' || style.backgroundBlendMode !== 'normal') return '';
+    const source = /^url\("(https?:[^"\\]+)"\)$/.exec(style.backgroundImage)?.[1];
+    if (!source) return '';
+    const size = /^(\d+)px (?:auto|\d+px)$/.exec(style.backgroundSize);
+    const intrinsic = style.backgroundSize === 'auto' && (element === document.body || element === document.documentElement) &&
+      new URL(source).origin === location.origin && /\.png$/i.test(new URL(source).pathname);
+    if ((!intrinsic && (!size || Number(size[1]) < 64 || Number(size[1]) > 320)) ||
+        !element.matches('html,body,main,div,section') || !element.childElementCount ||
+        style.opacity !== '1' || style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
+        style.maskImage !== 'none' || style.backgroundClip === 'text' ||
+        element.style.getPropertyPriority('background-color') === 'important' ||
+        element.style.getPropertyPriority('background-blend-mode') === 'important') return '';
+    const fill = chromiumSrgb(style.backgroundColor);
+    if (!fill || (intrinsic || fill[3]) && (fill[3] !== 1 || luminance(fill) < .55)) return '';
+    const { width, height } = element.getBoundingClientRect();
+    if (width < document.documentElement.clientWidth * .9 || height < innerHeight * .8 || element.closest(interactive)) return '';
+    const pale = cachedBackgroundSample(element, JSON.stringify(['pale-tile', source, intrinsic]),
+      () => sampleStaticBackground(source, 48, 48, '48px 48px', ['0px', '0px'], 'no-repeat',
+        palePatternPixels, undefined, intrinsic ? 64 : 4096));
+    return pale ? `background-color: ${palettes[preset]?.surface ?? '#2e2a31'} !important; background-blend-mode: multiply !important;` : '';
   }
 
   function compactBackgroundFilter(element, style, backdrop, pseudo = '') {
@@ -1621,6 +1819,12 @@
     return false;
   }
 
+  function fixedArtworkBackdropPaint(element, style) {
+    if (!style.backgroundImage.startsWith('url(') || !isFixedArtworkBackdrop(element, style)) return '';
+    const veil = preset === 'chromium' ? .58 : .64;
+    return `background-image: linear-gradient(rgba(0, 0, 0, ${veil}), rgba(0, 0, 0, ${veil})), ${style.backgroundImage} !important;`;
+  }
+
   function headingPseudoGradients(element) {
     const fixes = [];
     for (const pseudo of ['::before', '::after']) {
@@ -1822,6 +2026,9 @@
     if (backdrops.has(element)) return backdrops.get(element);
     let hasImage = style.backgroundImage !== 'none' && !elementBackgroundGlyph(element, style) && !fieldBackgroundGlyph(element,style) && !fieldLabelBackdrop(element,style) && !paleSvgBackground(style.backgroundImage) &&
       !chromiumGradient(style, isHeadingBackground(element)) && !redundantDialogFillStrip(element, style);
+    if (hasImage && (element === document.body || element === document.documentElement) &&
+        paleRepeatingPageBackdrop(element, style)) hasImage = false;
+    if (hasImage && illustratedLinkVeil(element, style)) hasImage = false;
     // A translucent CSS gradient is measurable paint when its solid backing
     // is known. Keeping source ink as if these were unchanged picture pixels
     // leaves dark labels on the newly dark composited result.
@@ -2244,7 +2451,10 @@
     if (!element) return null;
     if (cache.has(element)) return cache.get(element);
     const style = simulated ? authoredBackdropStyle(element) : getComputedStyle(element);
-    let backdrop = simulated ? paleSvgBackground(style.backgroundImage)?.backdrop : null;
+    let backdrop = simulated ? paleSvgBackground(style.backgroundImage)?.backdrop ??
+      paleImageVeil(element, style)?.backdrop ?? illustratedLinkVeil(element, style)?.backdrop : null;
+    if (!backdrop && simulated && (element === document.body || element === document.documentElement) &&
+        paleRepeatingPageBackdrop(element, style)) backdrop = [46, 42, 49, 1];
     if (!backdrop && style.backgroundImage.includes('gradient(')) {
       const color = chromiumSrgb(style.backgroundColor);
       const layer = simulated ? chromiumSurfaceColor(element, style, color) ?? color : color;
@@ -2316,18 +2526,34 @@
     return readableColor(adapted, backdrop, minimum) ?? adapted;
   }
 
+  function isIntenseAccentFill(style, color) {
+    return color[3] === 1 && style.opacity === '1' && style.backgroundImage === 'none' &&
+      style.filter === 'none' && style.mixBlendMode === 'normal' &&
+      Math.max(color[0], color[1], color[2]) - Math.min(color[0], color[1], color[2]) >= 96 &&
+      luminance(color) >= .38;
+  }
+
+  function isBroadAccentSection(element, style, color) {
+    const tag = element.localName;
+    const navigation = tag === 'nav' && style.position === 'fixed' && style.top === '0px' && style.left === '0px';
+    if ((!navigation && tag !== 'header') || !isIntenseAccentFill(style, color)) return false;
+    if (!navigation && (!element.closest('main,[role="main"]') || !element.querySelector(heading))) return false;
+
+    const view = document.documentElement;
+    const { width, height } = element.getBoundingClientRect();
+    // Use the panel's open dimensions even when its entrance starts offscreen.
+    const visibleWidth = Math.min(width, view.clientWidth);
+    const visibleHeight = Math.min(height, view.clientHeight);
+    return visibleWidth * visibleHeight >= .70 * view.clientWidth * view.clientHeight;
+  }
+
   function broadAccentSurface(element, style, color) {
     if (!attenuateIntenseBackgrounds) return null;
     const tag = element.localName;
-    const navigation = tag === 'nav' && style.position === 'fixed' && style.top === '0px' && style.left === '0px';
-    if (!navigation && !['header', 'html', 'body'].includes(tag)) return null;
-    if (color[3] !== 1 || style.opacity !== '1' || style.backgroundImage !== 'none' ||
-        style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
-        Math.max(color[0], color[1], color[2]) - Math.min(color[0], color[1], color[2]) < 96 ||
-        luminance(color) < .38) return null;
     const tone = () => color.map((channel, index) => index === 3 ? 1 : Math.round(22 + channel * .205));
-    const view = document.documentElement;
     if (tag === 'html' || tag === 'body') {
+      if (!isIntenseAccentFill(style, color)) return null;
+      const view = document.documentElement;
       if (window !== window.top || view.localName !== 'html' || style.display === 'none' ||
           getComputedStyle(element).backgroundClip === 'text') return null;
       if (element === view) return tone();
@@ -2339,24 +2565,42 @@
           getComputedStyle(view).contain !== 'none' || getComputedStyle(element).contain !== 'none') return null;
       return tone();
     }
-    if (!navigation && (!element.closest('main,[role="main"]') || !element.querySelector(heading))) return null;
+    return isBroadAccentSection(element, style, color) ? tone() : null;
+  }
 
-    const { width, height } = element.getBoundingClientRect();
-    // Use the panel's open dimensions even when its entrance starts offscreen.
-    const visibleWidth = Math.min(width, view.clientWidth);
-    const visibleHeight = Math.min(height, view.clientHeight);
-    if (visibleWidth * visibleHeight < .70 * view.clientWidth * view.clientHeight) return null;
-    return tone();
+  function isStickyNavigationSurface(element, style) {
+    return style.position === 'sticky' && style.top === '0px' && style.backgroundImage === 'none' &&
+      style.opacity === '1' && style.filter === 'none' && style.mixBlendMode === 'normal' &&
+      style.backdropFilter?.startsWith('blur(') && window === window.top &&
+      element.matches('header,[role="banner"]') && !element.closest('main,article,aside,nav,section,footer,[role="main"],[role="dialog"]') &&
+      Boolean(element.querySelector('nav,[role="navigation"]')) && element.clientWidth >= document.documentElement.clientWidth * .85;
+  }
+
+  function paletteTranslucentSurface(element, style, value, colors) {
+    if (!value.startsWith('oklab(') && (!value.startsWith('rgba(') || style.position !== 'sticky')) return null;
+    if (style.backgroundImage !== 'none' || style.opacity !== '1' || style.filter !== 'none' ||
+        style.mixBlendMode !== 'normal' || element.style.getPropertyPriority('background-color') === 'important') return null;
+    const source = chromiumSrgb(value);
+    if (!source || source[3] <= .05 || source[3] >= 1) return null;
+    const alpha = source[3];
+    const spread = Math.max(source[0], source[1], source[2]) - Math.min(source[0], source[1], source[2]);
+    if (spread >= 30 && element.matches('[role="option"][aria-selected="true"]') && element.closest('[role="listbox"]')) {
+      // A very faint source tint needs a stronger surface against the dark palette.
+      return [...colors.accentSurface.slice(1).match(/../g).map(channel => parseInt(channel, 16)), Math.max(alpha, .75)];
+    }
+    if (spread > 16) return null;
+    const sticky = alpha >= .7 && isStickyNavigationSurface(element, style);
+    const light = luminance(source);
+    if (light < .12 && value.startsWith('oklab(')) return source;
+    if (light <= .85 || (!value.startsWith('oklab(') && !sticky)) return null;
+    const surface = sticky ? colors.accentSurface : colors.surface;
+    return [...surface.slice(1).match(/../g).map(channel => parseInt(channel, 16)), alpha];
   }
 
   function stickyNavigationSurface(element, style, surface) {
     const alpha = surface[3];
     if (alpha < .7 || alpha >= 1 || surface[0] !== surface[1] || surface[1] !== surface[2] ||
-        style.position !== 'sticky' || style.top !== '0px' || style.backgroundImage !== 'none' ||
-        style.opacity !== '1' || style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
-        !style.backdropFilter?.startsWith('blur(') || window !== window.top ||
-        !element.matches('header,[role="banner"]') || element.closest('main,article,aside,nav,section,footer,[role="main"],[role="dialog"]') ||
-        !element.querySelector('nav,[role="navigation"]')) return null;
+        !isStickyNavigationSurface(element, style)) return null;
     for (let parent = element.parentElement, depth = 0; parent && depth < 6; parent = parent.parentElement, depth++) {
       const layer = authoredBackdropStyle(parent);
       const fill = chromiumSrgb(layer.backgroundColor);
@@ -2366,7 +2610,7 @@
       if (fill[3] !== 1) break;
       const base = chromiumColor(fill, 'background') ?? fill;
       if (base[0] > 40 || base[0] !== base[1] || base[1] !== base[2] ||
-          Math.abs(surface[0] - base[0]) > 2 || element.clientWidth < document.documentElement.clientWidth * .85) break;
+          Math.abs(surface[0] - base[0]) > 2) break;
       // Restore a small visible step after alpha compositing, keeping the blur.
       const tone = base[0] + Math.round(8 / alpha);
       return [tone, tone, tone, alpha];
@@ -2383,17 +2627,11 @@
     const surface = chromiumColor(color, 'background');
     const navigation = surface && stickyNavigationSurface(element, style, surface);
     if (navigation) return navigation;
-    if (surface && color[3] === 1 && style.backgroundImage === 'none' &&
-        pointerCardHeader(element, style) && element.matches(':hover') &&
-        Math.max(...color.slice(0, 3)) - Math.min(...color.slice(0, 3)) <= 12 && luminance(color) > .85) {
-      const parentStyle = authoredBackdropStyle(element.parentElement);
-      const parent = chromiumSrgb(parentStyle.backgroundColor);
-      if (parent?.[3] === 1 && luminance(parent) > .85 && parentStyle.backgroundImage === 'none' &&
-          !color.every((channel, index) => channel === parent[index])) {
-        const base = chromiumColor(parent, 'background') ?? parent;
-        if (contrastRatio(luminance(surface), luminance(base)) < 1.12)
-          return readableColor(base, base, 1.12) ?? surface;
-      }
+    const parent = surface && pointerCardHoverBacking(element, style, color);
+    if (parent) {
+      const base = chromiumColor(parent, 'background') ?? parent;
+      if (contrastRatio(luminance(surface), luminance(base)) < 1.12)
+        return readableColor(base, base, 1.12) ?? surface;
     }
     const separated = separatedCardPaint(element, style, color, surface);
     if (separated) return separated.surface;
@@ -2922,6 +3160,26 @@
     return { backing };
   }
 
+  function darkPictureLogoPaint(element, getBackdrop) {
+    if (element.localName !== 'img' || !element.alt || !element.currentSrc ||
+        element.parentElement?.localName !== 'picture') return '';
+    const picture = element.parentElement, link = picture.parentElement;
+    if (!link?.matches('a[href]') || link.childElementCount !== 1 ||
+        !link.closest('header,[role="banner"]') || link.textContent.trim() ||
+        element.clientWidth < 80 || element.clientWidth > 400 || element.clientHeight > 100 ||
+        element.style.getPropertyPriority('content') === 'important') return '';
+    const source = picture.querySelector(':scope > source[media]');
+    if (!source || !/^\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/i.test(source.media)) return '';
+    const candidate = /^(\S+?)(?:\s+1x)?$/.exec(source.srcset.trim())?.[1];
+    if (!candidate || candidate.includes(',')) return '';
+    let url;
+    try { url = new URL(candidate, element.baseURI); } catch { return ''; }
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.href === element.currentSrc) return '';
+    const backdrop = getBackdrop(element);
+    return backdrop && luminance(backdrop) <= .18
+      ? `content: url(${JSON.stringify(url.href)}) / ${JSON.stringify(element.alt.replace(/\s+/g, ' '))} !important;` : '';
+  }
+
   function artworkBackingForImage(image, original, darkened, allowTint = false, minimumWidth = 96) {
     if (!darkened || original?.[3] !== 1 || luminance(original) < .75 || luminance(darkened) > .12) return null;
     if (!image.complete || !image.naturalWidth || !image.naturalHeight ||
@@ -3205,7 +3463,7 @@
     }
     const backdrop = getBackdrop(image);
     if (!backdrop || luminance(backdrop) > .18) return;
-    const neutralBadge = preset === 'chromium' && badge && !oversized && /\.webp(?:[?#]|$)/i.test(source) &&
+    const neutralBadge = badge && !oversized && /\.webp(?:[?#]|$)/i.test(source) &&
       new URL(source).origin === location.origin;
     const mode = clippedMark ? 'clipped-svg' : chip ? 'chip' : displayedRaster ? 'displayed-raster' :
       neutralBadge ? 'neutral-webp-badge' : true;
@@ -3841,9 +4099,15 @@
       element.clientWidth <= 360 && element.clientHeight >= 20 &&
       (element.clientHeight <= 80 || element.clientWidth <= 80 && element.clientHeight <= 120);
     const formShadow = formPanelShadow(element, style);
+    const wrappedArticle = style.boxShadow !== 'none' && !style.boxShadow.includes('inset') &&
+      style.opacity === '1' && style.filter === 'none' && style.mixBlendMode === 'normal' &&
+      parseFloat(style.borderTopLeftRadius) >= 4 && element.matches('div,section') &&
+      element.clientWidth >= 120 && element.clientHeight >= 44 &&
+      element.closest('article,[role="article"]') && !element.closest(interactive) &&
+      element.querySelector(heading);
     const structural = formShadow || element.matches('article,aside') && element.querySelector(heading) &&
       (paintedBorderSides(style).length || style.boxShadow !== 'none');
-    if (!compact && (!(structural || raisedLink(element, style)) || element.clientWidth < 120 || element.clientHeight < 44)) return null;
+    if (!compact && (!(structural || wrappedArticle || raisedLink(element, style)) || element.clientWidth < 120 || element.clientHeight < 44)) return null;
     // A decorative picture on an outer canvas prevents a solid text-backdrop
     // measurement. For this opaque form panel, its canvas color still supplies
     // a conservative tonal baseline, not a claim about picture-pixel contrast.
@@ -3887,6 +4151,11 @@
     let separated = surface;
     const minimum = compact ? 1.12 : 1.2, target = compact ? 1.15 : 1.25;
     const sameSourceLevel = contrastRatio(luminance(source), luminance(originalParent)) <= 1.12;
+    if (wrappedArticle && !structural && !compact) {
+      if (!sameSourceLevel || luminance(parent) > .18 ||
+          contrastRatio(luminance(surface), luminance(parent)) >= minimum) return null;
+      return { surface: readableColor(parent, parent, target, 256), shadow: null };
+    }
     if (sameSourceLevel || contrastRatio(luminance(surface), luminance(parent)) < minimum) {
       separated = palette ? paletteColor(palette.raised) : readableColor(parent, parent, target);
       if (contrastRatio(luminance(separated), luminance(parent)) < minimum) separated = readableColor(parent, parent, target);
@@ -4320,6 +4589,22 @@
     });
   }
 
+  function selectedTabFill(element, style) {
+    if (!element.matches('[role="tab"][aria-selected="true"]:not([aria-disabled="true"])') ||
+        style.backgroundImage !== 'none') return [];
+    const fill = chromiumSrgb(style.backgroundColor);
+    if (fill?.[3] !== 1 || luminance(fill) < .75) return [];
+    const inset = getComputedStyle(element, '::after');
+    if (inset.content !== '""' || inset.position !== 'absolute' ||
+        inset.backgroundColor !== style.backgroundColor || inset.backgroundImage !== 'none' ||
+        inset.opacity !== '1' || inset.mixBlendMode !== 'normal') return [];
+    const frame = getComputedStyle(element, '::before');
+    if (frame.content !== '""' || !frame.backgroundImage.startsWith('conic-gradient(')) return [];
+    const dark = palettes[preset]?.surface ?? '#252d3b';
+    const paint = `background-color: ${dark} !important;`;
+    return [['', paint], ['::after', paint]];
+  }
+
   // Running CSS transitions per light-tree element, queried once per sampling
   // batch. Marker removal at the start of a batch starts the transitions this
   // reads, so each batch resets the map before its first read.
@@ -4377,10 +4662,8 @@
     if (!(element instanceof HTMLElement) || element.matches(excluded)) return null;
     const style = getComputedStyle(element);
     const svgBackground = paleSvgBackground(style.backgroundImage);
-    if (style.backgroundImage.startsWith('url(') && isFixedArtworkBackdrop(element, style)) {
-      return { declarations: `background-image: linear-gradient(rgba(0, 0, 0, .58), rgba(0, 0, 0, .58)), ${style.backgroundImage} !important;`,
-        transition: null, pseudoStyles: [] };
-    }
+    const fixedArtwork = fixedArtworkBackdropPaint(element, style);
+    if (fixedArtwork) return { declarations: fixedArtwork, transition: null, pseudoStyles: [] };
     if (!svgBackground && style.backgroundImage.startsWith('url(') && isDecorativeBackground(element, style)) {
       return { declarations: 'filter: brightness(.18) !important;', transition: null, pseudoStyles: [] };
     }
@@ -4418,9 +4701,12 @@
       elementBackgroundGlyph(element, style)) || externalSvgGlyph(element, style);
     const glyphBackdrop = glyph && chromiumTextBackdrop(glyph.external ? element.parentElement : element, backdrops.solid);
     // The compact arrow in a select needs extra contrast at small sizes.
-    const gradient = contrastingSvgBackground(glyph, glyphBackdrop, 10,
+    const imageVeil = paleImageVeil(element, style);
+    const cardVeil = illustratedLinkVeil(element, style);
+    const gradient = cardVeil?.image ?? imageVeil?.image ?? contrastingSvgBackground(glyph, glyphBackdrop, 10,
       glyph?.external || select || Boolean(carousel)) ??
-      svgBackground?.image ?? (redundantDialogFillStrip(element, style) ? 'none' : chromiumGradient(style, headingBackground));
+      svgBackground?.image ??
+      (redundantDialogFillStrip(element, style) ? 'none' : chromiumGradient(style, headingBackground));
     let shadow = chromiumBackdropShadow(original.boxShadow ?? style.boxShadow);
     let surface = blendsBackgroundImage && !gradient ? null : chromiumSurfaceColor(element, style, background);
     const cardPaint = separatedCardPaint(element, style, background, surface);
@@ -4440,7 +4726,9 @@
     const artworkFilter = cardPaint?.filter ?? artwork.filter ??
       (element instanceof HTMLImageElement ? linkedGlyphFilter(element, style, backdropFor) :
         contentSpriteFilter(element,style,backdropFor) || compactBackgroundFilter(element, style, backdropFor(element.parentElement ?? element.getRootNode().host)));
-    const artworkContent = artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdropFor);
+    const artworkContent = paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdropFor) ||
+      darkPictureLogoPaint(element, backdropFor) ||
+      (artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdropFor));
     if (element === document.documentElement && window === window.top && background?.[3] === 0 && style.backgroundImage === 'none') {
       const body = document.body && getComputedStyle(document.body);
       if (!body || (chromiumSrgb(body.backgroundColor)?.[3] === 0 && body.backgroundImage === 'none')) {
@@ -4541,6 +4829,7 @@
     pseudoStyles.push(...listItemFramePaint(element, backdropFor));
     pseudoStyles.push(...decorativeSolidPaint(element, style));
     pseudoStyles.push(...tabBorderPaints(element, backdrops.solid));
+    pseudoStyles.push(...selectedTabFill(element, style));
     const separatorBackdrop = horizontalSeparator && !emphasizeSeparators &&
       chromiumTextBackdrop(element.parentElement, backdrops.solid);
     if (separatorBackdrop && luminance(separatorBackdrop) < .18) {
@@ -4607,6 +4896,7 @@
       artworkFilter ? `filter: ${artworkFilter} !important;` : '',
       artworkContent,
       gradient ? `background-image: ${gradient} !important;` : '',
+      cardVeil ? 'background-blend-mode: normal !important;' : '',
       shadow ? `box-shadow: ${shadow} !important;` : '',
       preservePhoto || isolateLabel ? 'mix-blend-mode: normal !important;' : '',
       undimLabel ? 'filter: none !important;' : '',
@@ -4635,8 +4925,19 @@
   }
 
   function pointerCardHeader(element, style) {
-    return preset === 'chromium' && element.localName === 'header' && element.parentElement?.localName === 'article' &&
+    return element.localName === 'header' && element.parentElement?.localName === 'article' &&
       style.cursor === 'pointer' && style.display === 'flex' && Boolean(element.querySelector(heading));
+  }
+
+  function pointerCardHoverBacking(element, style, color) {
+    if (color[3] !== 1 || style.backgroundImage !== 'none' || !pointerCardHeader(element, style) ||
+        !element.matches(':hover') || Math.max(color[0], color[1], color[2]) - Math.min(color[0], color[1], color[2]) > 12 ||
+        luminance(color) <= .85) return null;
+    const parentStyle = authoredBackdropStyle(element.parentElement);
+    if (parentStyle.backgroundImage !== 'none') return null;
+    const parent = chromiumSrgb(parentStyle.backgroundColor);
+    return parent?.[3] === 1 && luminance(parent) > .85 &&
+      !color.every((channel, index) => channel === parent[index]) ? parent : null;
   }
 
   function broadAccentMenuButtonPaint(button, style, ownFill) {
@@ -4659,7 +4960,7 @@
       return repair ? [[` > span > span:nth-child(${index + 1})`, `background-color: ${rgba(repair)} !important;`]] : [];
     });
     if (ownFill?.[3] === 1) return against(ownFill);
-    if (!attenuateIntenseBackgrounds) return [];
+    if (preset === 'chromium' && !attenuateIntenseBackgrounds) return [];
     const box = button.getBoundingClientRect();
     if (!box.width || !box.height) return [];
     const surfaces = new Set(document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2)
@@ -4667,7 +4968,10 @@
     for (const surface of surfaces) {
       if (!surface) continue;
       const style = authoredBackdropStyle(surface), color = chromiumSrgb(style.backgroundColor);
-      const backdrop = color && broadAccentSurface(surface, style, color);
+      const palette = palettes[preset];
+      const backdrop = color && (palette
+        ? isBroadAccentSection(surface, style, color) && chromiumSrgb(getComputedStyle(surface).backgroundColor)
+        : broadAccentSurface(surface, style, color));
       if (backdrop) return against(ownFill?.[3] ? compositeColor(ownFill, backdrop) : backdrop);
       if (color?.[3] === 1 && style.opacity === '1' && style.backgroundImage === 'none') return [];
     }
@@ -4743,7 +5047,7 @@
     }
     const { parent, host, control } = context;
     const localBackdrop = svgLayerBackdrop(element) ?? ownBackdrop;
-    const minimum = localBackdrop ? 4.5 : 7;
+    const minimum = localBackdrop || (!simulated && control?.localName === 'header') ? 4.5 : 7;
     const paints = [];
     const ink = monochromeIconColor(element, paints);
     if (!ink) {
@@ -4754,7 +5058,8 @@
       if (!backdrop || luminance(backdrop) >= .18 || !isTwoToneIcon(element)) return null;
       return { declarations: 'filter: invert(1) !important;', transition: null, pseudoStyles: [] };
     }
-    const pairedInk = !localBackdrop && getLabelInk && nestedControlGlyphInk(control, parent, ink, getBackdrop, getLabelInk);
+    const pairedInk = !localBackdrop && getLabelInk &&
+      nestedControlGlyphInk(element, control, parent, ink, paints, getBackdrop, getLabelInk);
     if (pairedInk) {
       return { declarations: '', transition: null, pseudoStyles: svgPaintRules(element, paints, () => rgba(pairedInk)) };
     }
@@ -4767,7 +5072,9 @@
     if (!matchesLabel) {
       const backdrop = localBackdrop ?? getBackdrop(parent ?? host);
       if (!backdrop) return null;
-      if (!simulated && Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) <= 12) {
+      const symbol = paints[0]?.[0].localName === 'use';
+      if (!simulated && !symbol && control?.localName !== 'header' &&
+          Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) <= 12) {
         const base = luminance(backdrop);
         if (contrastRatio(luminance(compositeColor(ink, backdrop)), base) >= minimum) return null;
         return { declarations: `filter: brightness(0)${base < .18 ? ' invert(1)' : ''} !important;`,
@@ -4782,7 +5089,7 @@
     return { declarations: matchesLabel ? 'color: inherit !important;' : '', transition: null, pseudoStyles };
   }
 
-  function nestedControlGlyphInk(control, parent, ink, getBackdrop, getLabelInk) {
+  function nestedControlGlyphInk(svg, control, parent, ink, paints, getBackdrop, getLabelInk) {
     if (!control?.matches(interactive) || parent === control || !control.contains(parent) ||
         control.clientWidth > 320 || control.clientHeight > 80) return null;
     const backing = getBackdrop(parent);
@@ -4795,9 +5102,22 @@
     const authored = authoredBackdropStyle(label);
     const labelInk = chromiumSrgb(authored.webkitTextFillColor);
     if (!labelInk || authored.color !== authored.webkitTextFillColor ||
-        !ink.every((channel, index) => channel === labelInk[index]) ||
         !getBackdrop(label)?.every((channel, index) => channel === backing[index])) return null;
-    return getLabelInk(label);
+    // In the palette pass an inherited SVG stroke may already contain the
+    // wrapper's link ink. Confirm the authored currentColor binding as well.
+    if (!ink.every((channel, index) => channel === labelInk[index])) {
+      const inheritedInk = chromiumSrgb(getComputedStyle(svg).color);
+      const parentInk = authoredBackdropStyle(parent).color;
+      const sameSource = parentInk === authored.color ||
+        (parentInk === getComputedStyle(parent).color && authoredBackdropStyle(control).color === authored.color);
+      if (!sameSource ||
+          !ink.every((channel, index) => channel === inheritedInk?.[index]) ||
+          !paints.every(([shape, properties]) => shape.parentElement === svg && properties.every(property =>
+            (shape.getAttribute(property) ?? svg.getAttribute(property))?.toLowerCase() === 'currentcolor'))) return null;
+    }
+    const applied = getLabelInk(label);
+    return applied && contrastRatio(luminance(compositeColor(applied, backing)), luminance(backing)) >= 4.5 ?
+      applied : null;
   }
 
   function svgPaintRules(element, paints, resolve) {
@@ -5040,10 +5360,12 @@
   }
 
   function fontGlyphPaint(element, getBackdrop) {
-    if (!element.matches('i,span') || element.childElementCount || element.textContent.trim() ||
+    const menuButton = element.localName === 'button' && element.getAttribute('aria-haspopup') === 'menu' &&
+      element.hasAttribute('aria-label');
+    if ((!menuButton && !element.matches('i,span')) || element.childElementCount || element.textContent.trim() ||
         element.closest(':disabled,[aria-disabled="true"]')) return [];
     const source = authoredBackdropStyle(element), box = element.getBoundingClientRect();
-    if (!(box.width > 0 && box.height > 0 && Math.max(box.width, box.height) <= 48)) return [];
+    if (!(box.width > 0 && box.height > 0 && Math.max(box.width, box.height) <= (menuButton ? 72 : 48))) return [];
     if (!(element.closest(interactive) || element.hasAttribute('title'))) {
       const ink=chromiumSrgb(source.color);
       if (!ink || ink[3]!==1 || Math.max(...ink.slice(0,3))-Math.min(...ink.slice(0,3))>24 ||
@@ -5053,12 +5375,22 @@
     const paints = [];
     for (const pseudo of ['::before','::after']) {
       const layer = getComputedStyle(element, pseudo);
+      if (menuButton && backdrop && /^"[a-z]+(?:_[a-z]+)+"$/.test(layer.content) &&
+          layer.fontFamily !== source.fontFamily && parseFloat(layer.fontSize) <= 32 &&
+          layer.backgroundImage === 'none' && layer.opacity === '1' && layer.filter === 'none') {
+        const original = chromiumSrgb(layer.webkitTextFillColor);
+        if (original?.[3] === 1 && contrastRatio(luminance(original), luminance(backdrop)) < 4.5) {
+          const ink = contrastingGlyphInk(original, backdrop, 4.5, true);
+          if (ink) paints.push([pseudo, `color: ${rgba(ink)} !important; -webkit-text-fill-color: ${rgba(ink)} !important;`]);
+        }
+        continue;
+      }
       if (!/^"[\uE000-\uF8FF]"$/.test(layer.content) || layer.backgroundImage !== 'none') continue;
       const original = chromiumSrgb(source.color);
       if (!original?.[3]) continue;
       const control = element.closest(interactive);
-      const matchedLink = control === element.parentElement && preset === 'chromium' && control.localName === 'a' &&
-        control.firstElementChild === element && backdrop && layer.color === source.color &&
+      const matchedLink = control === element.parentElement && control.localName === 'a' &&
+        control.firstElementChild === element && backdrop && layer.color === getComputedStyle(element).color &&
         Array.prototype.some.call(control.childNodes, textNode) &&
         contrastRatio(luminance(original), luminance(backdrop)) >= 4.5;
       if (control === element.parentElement && (control.matches(actionButton) || matchedLink) &&
@@ -5787,6 +6119,14 @@
     }
 
     const fixes = [];
+    const controlIcons = [];
+    function applyFixes() {
+      for (const rule of rules) sheet.insertRule(rule, sheet.cssRules.length);
+      for (const [element, roles] of fixes) element.setAttribute(marker, roles);
+      rules.length = fixes.length = 0;
+      backgrounds.clear();
+    }
+
     const minimum = preset === 'contrast' ? 7 : 4.5;
     for (const update of updates) {
       const [element, roles] = update;
@@ -5818,14 +6158,10 @@
       update[1] = `${roles} white-card-label${token}`;
       fixes.push([element, update[1]]);
     }
-    for (const rule of rules) sheet.insertRule(rule, sheet.cssRules.length);
-    for (const [element, roles] of fixes) element.setAttribute(marker, roles);
-    rules.length = fixes.length = 0;
-    backgrounds.clear();
+    applyFixes();
     for (const [element, roles] of updates) {
       if (roles === 'control-icon') {
-        const paint = svgIconPaint(element, backdrop);
-        if (paint) fixes.push([element, `${roles} ${palettePaintRole(paint.declarations, paint.pseudoStyles, rules)}`]);
+        controlIcons.push(element);
         continue;
       }
       if (!roles) continue;
@@ -5882,6 +6218,9 @@
       if(glyphText)pseudoStyles.push(['',glyphText]);
       pseudoStyles.push(...placeholderPaint(element, backdrop, minimum));
       pseudoStyles.push(...fontGlyphPaint(element, backdrop));
+      if (element.localName === 'button' && element.hasAttribute('aria-expanded')) {
+        pseudoStyles.push(...broadAccentMenuButtonPaint(element, style, chromiumSrgb(style.backgroundColor)));
+      }
       const actionInk = solidActionInk(element, style, backdrop(element));
       if (actionInk) pseudoStyles.push(['', actionInk]);
       const fieldContrast = readableFieldBorder(element, backdrop(element));
@@ -5915,7 +6254,9 @@
       }
       const filter = element instanceof HTMLImageElement ? linkedGlyphFilter(element, style, backdrop) :
         contentSpriteFilter(element,style,backdrop) || compactBackgroundFilter(element, style, backdrop(element.parentElement ?? element.getRootNode().host));
-      const artworkContent = artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdrop);
+      const artworkContent = paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdrop) ||
+        darkPictureLogoPaint(element, backdrop) ||
+        (artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdrop));
       const expander = !icon && expanderPaint(element, style, backdrop);
       if (filter || artworkContent || expander || pseudoStyles.length) {
         repaired += ` ${palettePaintRole((filter ? `filter: ${filter} !important;` : '') + artworkContent + (expander || ''), pseudoStyles, rules)}`;
@@ -5963,8 +6304,14 @@
       if (contrastRatio(luminance(foreground), base) >= minimum) continue;
       fixes.push([element, `${repaired} readable-${base + .05 > Math.sqrt(.05 * 1.05) ? 'dark' : 'light'}`]);
     }
-    for (const rule of rules) sheet.insertRule(rule, sheet.cssRules.length);
-    for (const [element, roles] of fixes) element.setAttribute(marker, roles);
+    applyFixes();
+    // The visible text fill can differ from color after the contrast pass.
+    const labelInk = label => chromiumSrgb(getComputedStyle(label).webkitTextFillColor);
+    for (const element of controlIcons) {
+      const paint = svgIconPaint(element, backdrop, false, labelInk);
+      if (paint) fixes.push([element, `control-icon ${palettePaintRole(paint.declarations, paint.pseudoStyles, rules)}`]);
+    }
+    if (controlIcons.length) applyFixes();
   }
 
   function stylesLoaded(event) {
@@ -6183,6 +6530,9 @@
     }
     if (preset === next) {
       if (next) updatePaintPreferences(separators, attenuation);
+      // A restored tab can receive a normal activation before its history
+      // notification. Finish that initial viewport work even before rAF runs.
+      if (next === 'chromium' && immediate && viewportPreloadAfter) paintStateBeforeFrame();
       return;
     }
     preset = next;
@@ -6198,6 +6548,7 @@
       document.removeEventListener('focusin', refreshHoverPaint, true);
       document.removeEventListener('focusout', refreshHoverPaint, true);
       window.removeEventListener('resize', refreshChromium);
+      window.removeEventListener('resize', refreshIllustratedLinks);
       cancelIdleCallback(idleBatch);
       clearTimeout(chromiumRefreshTimer);
       clearDeferredRefresh();
@@ -6263,7 +6614,12 @@
     transitionSheet.replaceSync(`:root { ${transitionProbe}: yes; }
       :is(input,select,textarea)[${sampleMarker}="native-control"] { color-scheme: dark !important; }`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, transitionSheet];
+    let awaitingFirstBody = immediate && !document.body;
     observer = new MutationObserver(records => {
+      if (awaitingFirstBody && document.body) {
+        awaitingFirstBody = false;
+        paintVisibleSurfaces(false, false, true);
+      }
       if (preset === 'chromium') {
         let removed = false;
         for (const record of records) {
@@ -6407,11 +6763,15 @@
     }
   }
 
-  function requestPreset() {
+  function requestPreset(restored = false) {
     const request = ++revision;
-    void chrome.runtime.sendMessage({ type: 'website-preset' }).then(response => {
-      if (request === revision) setPreset(response?.preset, false, response?.emphasizeSeparators,
+    void chrome.runtime.sendMessage({ type: 'website-preset', restored }).then(response => {
+      if (request === revision) setPreset(response?.preset, response?.immediate === true, response?.emphasizeSeparators,
         response?.iconCdnOrigin, response?.attenuateIntenseBackgrounds);
+      if (restored && window === window.top) {
+        // Reconcile only after the restored document has consumed the current preset.
+        return chrome.runtime.sendMessage({ type: 'website-restored' });
+      }
     }).catch(() => {});
   }
 
@@ -6444,6 +6804,6 @@
     reply(applied);
   };
   chrome.runtime.onMessage.addListener(globalThis.nativeDarkModeWebsiteThemeListenerV4);
-  window.addEventListener('pageshow', event => { if (event.persisted) requestPreset(); });
+  window.addEventListener('pageshow', event => { if (event.persisted && event.isTrusted) requestPreset(true); });
   requestPreset();
 })();

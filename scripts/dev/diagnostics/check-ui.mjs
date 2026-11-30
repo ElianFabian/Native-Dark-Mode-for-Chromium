@@ -123,7 +123,27 @@ try {
   await writeFile(path.join(artifacts, 'indeed-fidelity-check.json'), JSON.stringify(fidelity, null, 2));
   const unavailable = await page.evaluate(`(async()=>{
     const manifest=await(await fetch('/fixtures/diagnostics/site-assets/sources.json')).json();
-    return (await Promise.all(manifest.map(async asset=>{const image=new Image();image.src='/fixtures/diagnostics/site-assets/'+asset.file;let timer;try{await Promise.race([image.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('decode timeout')),3000)})]);return null;}catch{return asset.file;}finally{clearTimeout(timer);}}))).filter(Boolean);
+    const results=await Promise.all(manifest.map(async ({file})=>{
+      const url='/fixtures/diagnostics/site-assets/'+encodeURIComponent(file);
+      const decode=()=>{
+        if(file.endsWith('.woff2')) return new FontFace('Fixture font check', 'url("'+url+'")').load();
+        const image=new Image();
+        image.src=url;
+        return image.decode();
+      };
+      let timer;
+      try {
+        await Promise.race([decode(), new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(Error('decode timeout')),3000);
+        })]);
+        return null;
+      } catch {
+        return file;
+      } finally {
+        clearTimeout(timer);
+      }
+    }));
+    return results.filter(Boolean);
   })()`);
   if (unavailable.length) throw Error('Original site assets did not decode: ' + unavailable.join(', '));
   const juntaUrl = server.base + '/fixtures/diagnostics/site-elements.html?site=junta';

@@ -52,7 +52,14 @@
 <main class="popup-main">
   <header class="popup-header">
     <div class="popup-site-heading">
-      <h1 data-i18n="title">Native Dark Mode</h1>
+      <div class="popup-title-row">
+        <h1 data-i18n="title">Native Dark Mode</h1>
+        <label class="popup-autodetect">
+          <input id="popup-autodetect" class="toggle-switch" type="checkbox" role="switch" aria-describedby="popup-autodetect-help" disabled>
+          <span data-i18n="autodetect">Autodetect</span>
+        </label>
+        <span id="popup-autodetect-help" class="visually-hidden" data-i18n="autodetectHelp">Apply the selected theme to clearly light pages with no rule or a paused rule.</span>
+      </div>
       <div class="popup-site-row">
         <div id="site" class="has-tooltip">
           <button id="site-short" type="button" hidden></button>
@@ -62,6 +69,8 @@
         </div>
         <span id="popup-rule-state" role="status" hidden></span>
       </div>
+      <div role="status"><span id="popup-autodetect-state"></span></div>
+      <div role="status"><span id="popup-rules-paused"></span></div>
     </div>
     <button id="manage" type="button" class="opens-tab"><span data-i18n="manageRules">Manage rules</span><span class="external-link-icon" aria-hidden="true"></span></button>
   </header>
@@ -116,7 +125,7 @@
         <span id="popup-contrast-help" class="tooltip" role="tooltip" data-i18n="websitePresetContrastHelp">High contrast emphasizes text and controls.</span>
       </div>
     </div>
-    <fieldset id="chromium-separators" class="choice-group chromium-separators">
+    <fieldset id="chromium-separators" class="choice-group chromium-separators" disabled>
       <legend data-i18n="chromiumEmphasizeSeparators">Emphasize separators</legend>
       <div class="choices">
         <label><input type="radio" name="separator-emphasis" value="off" checked><span data-i18n="chromiumSeparatorsOff">Off</span></label>

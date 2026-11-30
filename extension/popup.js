@@ -1,5 +1,5 @@
 import { normalizeRule, orderRules, groupRulesByDomain, ruleAddress, ruleHostPattern, matchingRule, inheritedExclusion, inheritedPathExclusion,
-  isExtensionStore, isSeparatorEmphasis, normalizeRuleDefaults } from './rules.js';
+  isExtensionStore, isSeparatorEmphasis, normalizeAutodetect, normalizeRuleDefaults } from './rules.js';
 import { regionalBaseForHost, regionalDomain } from './domains.js';
 import { requestWithTimeout } from './request.js';
 import { MAX_BACKUP_BYTES, previewRemovals } from './backup.js';
@@ -25,6 +25,8 @@ let refreshAppearance;
 let ruleToastTimer;
 let ruleDefaults = {};
 let unsupportedTabReason;
+let popupRulesPaused = false;
+let autodetectEnabled = false;
 
 const domainDefaultsFor = scope => ruleDefaults.domains?.[scope] ?? ruleDefaults;
 
@@ -150,13 +152,32 @@ let languageCardAnimation;
 if (isManager) {
   const editor = $('.rule-editor');
   const toolbar = $('.text-size-toolbar');
+  const rulesPanel = $('#saved-rules-panel');
+  const filters = $('#saved-rules-filters');
+  let toolbarHeight = 0;
+  let filtersHeight = 0;
+  const updateStickyFilters = () => {
+    const available = window.innerHeight - toolbarHeight;
+    const remaining = available - filtersHeight;
+    // Keep space for several rows when controls wrap or the viewport is short.
+    rulesPanel.toggleAttribute('data-sticky-filters', filtersHeight > 0 &&
+      remaining >= Math.max(240, available * .55));
+  };
   // A tall editor scrolls with the page until its bottom fits in the viewport.
   new ResizeObserver(([entry]) => {
     editor.style.setProperty('--editor-height', `${entry.borderBoxSize[0].blockSize}px`);
   }).observe(editor);
   new ResizeObserver(([entry]) => {
-    document.documentElement.style.setProperty('--text-toolbar-height', `${entry.borderBoxSize[0].blockSize}px`);
+    toolbarHeight = entry.borderBoxSize[0].blockSize;
+    document.documentElement.style.setProperty('--text-toolbar-height', `${toolbarHeight}px`);
+    updateStickyFilters();
   }).observe(toolbar);
+  new ResizeObserver(([entry]) => {
+    filtersHeight = entry.borderBoxSize[0].blockSize;
+    rulesPanel.style.setProperty('--saved-rules-filters-height', `${filtersHeight}px`);
+    updateStickyFilters();
+  }).observe(filters);
+  window.addEventListener('resize', updateStickyFilters);
   new ResizeObserver(([entry]) => {
     const { inlineSize, blockSize } = entry.borderBoxSize[0];
     languageCardSize = { width: inlineSize, height: blockSize };
@@ -306,6 +327,14 @@ function updateButton() {
     state.toggleAttribute('data-enabled', displayedRule?.enabled === true);
     state.toggleAttribute('data-disabled', displayedRule?.enabled === false);
     state.textContent = t(displayedRule ? (displayedRule.enabled ? 'enabled' : 'disabled') : 'unsavedScope');
+    const active = snapshot?.state;
+    const autodetectState = $('#popup-autodetect-state');
+    const autodetectLabel = !protectedPage && active?.enabled && active.autodetectUrl
+      ? t('autodetectApplied', { theme: t(presetLabels[active.preset ?? 'native']) }) : '';
+    if (autodetectState.textContent !== autodetectLabel) autodetectState.textContent = autodetectLabel;
+    const pausedState = $('#popup-rules-paused');
+    const pausedLabel = autodetectEnabled ? t('autodetectPausedRules') : popupRulesPaused ? t('rulesPaused') : '';
+    if (pausedState.textContent !== pausedLabel) pausedState.textContent = pausedLabel;
     const remove = $('#remove-popup-rule');
     const tabHost = !protectedPage && tab && addressHost(tab.url);
     const ownsRule = displayedRule && (displayedRule.host === tabHost ||
@@ -331,6 +360,7 @@ function updateButton() {
   $('#toggle').disabled = busy || !canEdit;
   $('#save').disabled = busy || !canEdit;
   $('#website-preset').disabled = busy || !canEdit;
+  $('#chromium-separators').disabled = readChoice($('#website-preset')) === 'native';
   if (isManager) {
     $('#toggle').hidden = Boolean(editingId);
     $('#cancel-edit').hidden = !editingId;
@@ -338,6 +368,19 @@ function updateButton() {
     $('#remove-editor-rule').disabled = busy;
     $('#export').disabled = busy || !snapshot;
     $('#import').disabled = busy || !snapshot;
+    const pause = $('#pause-rules');
+    pause.disabled = busy || !snapshot;
+    pause.textContent = t(snapshot?.rulesPaused ? 'resumeRules' : 'pauseRules');
+    pause.toggleAttribute('data-resume', snapshot?.rulesPaused === true);
+    if (autodetectEnabled) {
+      pause.setAttribute('aria-disabled', 'true');
+      pause.setAttribute('aria-describedby', 'pause-rules-help');
+    } else {
+      pause.removeAttribute('aria-disabled');
+      pause.removeAttribute('aria-describedby');
+    }
+    $('#pause-rules-help').hidden = !autodetectEnabled;
+    $('#saved-rules-panel').toggleAttribute('data-paused', autodetectEnabled || snapshot?.rulesPaused === true);
     if (pendingImport) updateImportImpact();
     $('#confirm-import').disabled = busy || !pendingImport || !Object.values(importSelection()).some(Boolean);
     $('#empty-trash').disabled = busy || !snapshot?.trash?.length;
@@ -767,6 +810,11 @@ async function send(message) {
   return response;
 }
 
+$('#pause-rules')?.addEventListener('click', event => {
+  if (!snapshot || autodetectEnabled) return;
+  void request({ type: 'pause-rules', paused: !snapshot.rulesPaused }, { retainedButton: event.currentTarget });
+});
+
 function showSavedScope(draftRule) {
   if (!draftRule.includeParentDomain) return;
   const saved = selected();
@@ -933,6 +981,40 @@ function dismissOnBackdrop(dialog, dismiss) {
     if (event.clientX < bounds.left || event.clientX > bounds.right ||
         event.clientY < bounds.top || event.clientY > bounds.bottom) dismiss();
   });
+}
+
+const discardSettingsDialog = $('#discard-settings-dialog');
+let settingsToDiscard;
+discardSettingsDialog?.addEventListener('close', () => {
+  if (discardSettingsDialog.returnValue === 'discard') settingsToDiscard?.close();
+  settingsToDiscard = undefined;
+});
+
+function guardSettingsDialog(dialog, form, ...closeButtons) {
+  if (!dialog) return;
+  let original;
+  const read = () => JSON.stringify(Array.from(form.querySelectorAll('input, select'), field =>
+    field.matches('[type=checkbox], [type=radio]') ? field.checked : field.value));
+  function dismiss() {
+    if (form.querySelector('button[type=submit]:disabled')) return;
+    if (read() === original) {
+      dialog.close();
+    } else {
+      settingsToDiscard = dialog;
+      discardSettingsDialog.returnValue = '';
+      discardSettingsDialog.showModal();
+    }
+  }
+  for (const button of closeButtons) button.addEventListener('click', dismiss);
+  dismissOnBackdrop(dialog, dismiss);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismiss();
+  });
+  return () => {
+    original = read();
+    dialog.showModal();
+  };
 }
 
 $('#cancel-import')?.addEventListener('click', dismissImport);
@@ -1195,7 +1277,168 @@ $('#regional').addEventListener('change', saveCheckboxChange);
 $('#parent-domain').addEventListener('change', saveCheckboxChange);
 
 const defaultsDialog = $('#rule-defaults');
+const popupAutodetect = $('#popup-autodetect');
+popupAutodetect?.addEventListener('change', async () => {
+  popupAutodetect.disabled = true;
+  try {
+    const response = await requestWithTimeout(chrome.runtime, { type: 'toggle-autodetect', enabled: popupAutodetect.checked });
+    if (response.error) throw new Error(response.error);
+    popupAutodetect.checked = autodetectEnabled = response.autodetect.enabled;
+    updateButton();
+  } catch (error) {
+    const { autodetect } = await chrome.storage.local.get('autodetect');
+    popupAutodetect.checked = normalizeAutodetect(autodetect).enabled;
+    $('#status').textContent = errorText(error);
+  } finally {
+    popupAutodetect.disabled = false;
+  }
+});
+const autodetectDialog = $('#autodetect');
+const openAutodetectSettings = guardSettingsDialog(autodetectDialog, $('#autodetect-form'),
+  $('#close-autodetect'), $('#cancel-autodetect'));
+const autodetectPreset = $('#autodetect-preset');
+const autodetectSeparators = $('#autodetect-separators');
+const autodetectAttenuation = $('#autodetect-attenuate-intense-backgrounds');
+const autodetectCache = $('#autodetect-cache');
+const clearAutodetectCache = $('#clear-autodetect-cache');
+const confirmClearAutodetectCache = $('#confirm-clear-autodetect-cache');
+const searchAutodetectCache = $('#search-autodetect-cache');
+const autodetectCacheHours = $('#autodetect-cache-hours');
+const legacyCacheLabels = { apply: 'autodetectCacheApply', skip: 'autodetectCacheSkip' };
+let cacheView = { cache: {}, canClear: false };
+
+function renderAutodetectCache(focusIndex) {
+  const list = $('#autodetect-cache-list');
+  const status = $('#autodetect-cache-status');
+  const query = searchAutodetectCache.value.trim().toLowerCase();
+  list.replaceChildren();
+  const entries = Object.entries(cacheView.cache)
+    .filter(([address]) => address.toLowerCase().includes(query))
+    .sort(([a], [b]) => a.localeCompare(b));
+  status.textContent = entries.length ? '' : t(Object.keys(cacheView.cache).length ? 'autodetectCacheNoMatches' : 'autodetectCacheEmpty');
+  for (const [index, [address, entry]] of entries.entries()) {
+    const row = document.createElement('div');
+    row.className = 'rule';
+    const path = document.createElement('div');
+    path.textContent = address;
+    const legacyLabel = legacyCacheLabels[entry.decision];
+    if (legacyLabel) {
+      const note = document.createElement('div');
+      note.className = 'note';
+      note.textContent = t(legacyLabel);
+      path.append(note);
+    }
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'rule-remove';
+    remove.textContent = t('remove');
+    path.id = `autodetect-cache-address-${index}`;
+    remove.setAttribute('aria-describedby', path.id);
+    remove.addEventListener('click', async () => {
+      await commitAutodetectCache({ type: 'delete-autodetect-cache-entry', address }, index);
+      if (remove.isConnected) remove.focus();
+    });
+    row.append(path, remove);
+    list.append(row);
+  }
+  list.inert = false;
+  clearAutodetectCache.disabled = !(cacheView.canClear ?? Object.keys(cacheView.cache).length > 0);
+  if (focusIndex !== undefined) {
+    const buttons = list.querySelectorAll('button');
+    (buttons[Math.min(focusIndex, buttons.length - 1)] ?? searchAutodetectCache).focus();
+  }
+}
+
+searchAutodetectCache?.addEventListener('input', () => renderAutodetectCache());
+
+async function commitAutodetectCache(message, focusIndex) {
+  const list = $('#autodetect-cache-list');
+  const wasClearable = !clearAutodetectCache.disabled;
+  list.inert = true;
+  searchAutodetectCache.disabled = true;
+  clearAutodetectCache.disabled = true;
+  try {
+    cacheView = await send(message);
+    searchAutodetectCache.disabled = false;
+    renderAutodetectCache(focusIndex);
+  } catch (error) {
+    $('#autodetect-cache-status').textContent = errorText(error);
+    list.inert = false;
+    searchAutodetectCache.disabled = false;
+    clearAutodetectCache.disabled = !wasClearable;
+  }
+}
+
+clearAutodetectCache?.addEventListener('click', () => {
+  confirmClearAutodetectCache.returnValue = '';
+  confirmClearAutodetectCache.showModal();
+});
+confirmClearAutodetectCache?.addEventListener('close', async () => {
+  if (confirmClearAutodetectCache.returnValue !== 'clear') return;
+  await commitAutodetectCache({ type: 'clear-autodetect-cache' });
+  (clearAutodetectCache.disabled ? autodetectCache.querySelector('summary') : clearAutodetectCache).focus();
+});
+
+autodetectCache?.addEventListener('toggle', async () => {
+  if (!autodetectCache.open) return;
+  const list = $('#autodetect-cache-list');
+  list.replaceChildren();
+  clearAutodetectCache.disabled = true;
+  searchAutodetectCache.disabled = true;
+  try {
+    cacheView = await send({ type: 'list-autodetect-cache' });
+    if (autodetectCache.open) {
+      searchAutodetectCache.disabled = false;
+      renderAutodetectCache();
+    }
+  } catch (error) {
+    $('#autodetect-cache-status').textContent = errorText(error);
+  }
+});
+
+$('#open-autodetect')?.addEventListener('click', async () => {
+  const { autodetect } = await chrome.storage.local.get('autodetect');
+  const settings = normalizeAutodetect(autodetect);
+  $('#autodetect-enabled').checked = settings.enabled;
+  autodetectCacheHours.value = settings.cacheHours;
+  writeChoice(autodetectPreset, settings.preset);
+  const level = settings.emphasizeSeparators;
+  writeChoice(autodetectSeparators, level === true ? 'medium' : level || 'off');
+  autodetectSeparators.disabled = settings.preset === 'native';
+  autodetectAttenuation.checked = settings.attenuateIntenseBackgrounds === true;
+  autodetectAttenuation.disabled = settings.preset !== 'chromium';
+  $('#autodetect-status').textContent = '';
+  searchAutodetectCache.value = '';
+  autodetectCache.open = false;
+  openAutodetectSettings();
+});
+autodetectPreset?.addEventListener('change', () => {
+  const preset = readChoice(autodetectPreset);
+  autodetectSeparators.disabled = preset === 'native';
+  autodetectAttenuation.disabled = preset !== 'chromium';
+});
+$('#autodetect-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const level = readChoice(autodetectSeparators);
+  const value = { enabled: $('#autodetect-enabled').checked, preset: readChoice(autodetectPreset),
+    emphasizeSeparators: level === 'medium' ? true : level === 'off' ? false : level,
+    attenuateIntenseBackgrounds: autodetectAttenuation.checked,
+    cacheHours: Number(autodetectCacheHours.value) };
+  event.submitter.disabled = true;
+  try {
+    const { pausedRules } = await send({ type: 'save-autodetect', value });
+    autodetectDialog.close();
+    if (pausedRules) notifyRule('autodetectPausedRules');
+  } catch (error) {
+    $('#autodetect-status').textContent = errorText(error);
+  } finally {
+    event.submitter.disabled = false;
+  }
+});
+
 const defaultsForm = $('#rule-defaults-form');
+const openDefaultsSettings = guardSettingsDialog(defaultsDialog, defaultsForm,
+  $('#close-rule-defaults'), $('#cancel-rule-defaults'));
 const domainDefaultFields = ['subdomains', 'regional', 'parentDomain'];
 
 $('#open-rule-defaults')?.addEventListener('click', () => {
@@ -1212,11 +1455,8 @@ $('#open-rule-defaults')?.addEventListener('click', () => {
   }
   defaultsForm.elements['section-subpaths'].checked = domainDefaultsFor('section').subpaths !== false;
   $('#rule-defaults-status').textContent = '';
-  defaultsDialog.showModal();
+  openDefaultsSettings();
 });
-$('#cancel-rule-defaults')?.addEventListener('click', () => defaultsDialog.close());
-$('#close-rule-defaults')?.addEventListener('click', () => defaultsDialog.close());
-dismissOnBackdrop(defaultsDialog, () => defaultsDialog.close());
 
 defaultsForm?.addEventListener('submit', async event => {
   event.preventDefault();
@@ -1249,8 +1489,26 @@ try {
   const language = await initializeLanguage();
   translatePage();
   refreshAppearance = await initializeAppearance();
-  const settings = await chrome.storage.local.get('ruleDefaults');
+  const settings = await chrome.storage.local.get(['ruleDefaults', 'autodetect', 'rulesPaused']);
+  popupRulesPaused = settings.rulesPaused === true;
+  autodetectEnabled = normalizeAutodetect(settings.autodetect).enabled;
   ruleDefaults = normalizeRuleDefaults(settings.ruleDefaults);
+  if (popupAutodetect) {
+    popupAutodetect.checked = autodetectEnabled;
+    popupAutodetect.disabled = false;
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || (!changes.rulesPaused && !changes.autodetect)) return;
+    if (changes.autodetect) {
+      autodetectEnabled = normalizeAutodetect(changes.autodetect.newValue).enabled;
+      if (popupAutodetect) popupAutodetect.checked = autodetectEnabled;
+    }
+    if (changes.rulesPaused) {
+      popupRulesPaused = changes.rulesPaused.newValue === true;
+      if (snapshot) snapshot.rulesPaused = popupRulesPaused;
+    }
+    if (!busy) updateButton();
+  });
   if (isManager) {
     $('#language').value = language;
     updateLanguageFlag(language);
@@ -1274,8 +1532,9 @@ try {
       showSite(tabAddress.hostname);
       chrome.storage.onChanged.addListener((changes, area) => {
         const state = changes[`tab:${tab?.id}`]?.newValue;
-        if (area !== 'session' || !state || !snapshot || busy) return;
+        if (area !== 'session' || !state || !snapshot) return;
         snapshot.state = state;
+        if (busy) return;
         renderStatus(state);
         updateButton();
       });
@@ -1284,7 +1543,10 @@ try {
   if (isManager || !unsupportedTabReason) {
     render(await send({ type: 'status' }));
     showRule(snapshot.matching);
-    if (isManager) $('#open-rule-defaults').disabled = false;
+    if (isManager) {
+      $('#open-rule-defaults').disabled = false;
+      $('#open-autodetect').disabled = false;
+    }
   }
   updateButton();
 } catch (error) {

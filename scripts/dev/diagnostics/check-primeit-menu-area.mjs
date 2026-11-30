@@ -74,6 +74,49 @@ try {
       results.push({narrow,compact});
     }
   }
+  for (const theme of ['soft', 'contrast']) for (const level of ['off', 'maximum']) {
+    await browser.rule(url, theme, level);
+    await page.send('Emulation.setDeviceMetricsOverride',{width:1200,height:760,deviceScaleFactor:1,mobile:false});
+    await page.send('Page.navigate',{url});
+    const hero = await until(async () => {
+      if ((await browser.rendererIdentity(page)).observed?.preset !== theme) return false;
+      return page.evaluate(`(() => {
+        const header = document.querySelector('#hero'), section = document.querySelector('#job-details');
+        const bg = getComputedStyle(header).backgroundColor;
+        const details = getComputedStyle(section).backgroundColor;
+        return details !== 'rgb(255, 255, 255)' && {
+          bg, details, ink: getComputedStyle(header.querySelector('h3')).color
+        };
+      })()`);
+    }, theme + ' themed hero and details');
+    if (contrast(color(hero.bg),color(hero.details)) < 1.45 ||
+        contrast(color(hero.ink),color(hero.bg)) < (theme === 'contrast' ? 7 : 4.5)) {
+      throw Error('Job hero lost separation or text contrast: ' + JSON.stringify({theme,level,hero}));
+    }
+    const heroImage = decodeScreenshotPng(Buffer.from((await page.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    for (const [y, fill] of [[640,hero.bg],[720,hero.details]]) {
+      const offset = (y * heroImage.width + 1150) * 4;
+      if ([...heroImage.pixels.subarray(offset,offset+3)].some((channel,index) => channel !== color(fill)[index])) {
+        throw Error('Unexpected palette boundary pixel at ' + y);
+      }
+    }
+    await page.evaluate("document.querySelector('#toggle').click()");
+    const menu = await until(async () => {
+      const facts = await page.evaluate(measure);
+      return Math.abs(facts.box[1]) < .01 && facts;
+    }, theme + ' full-width menu settled');
+    if (menu.bg !== hero.bg || contrast(color(menu.ink),color(menu.bg)) < (theme === 'contrast' ? 7 : 4.5) ||
+        menu.accent !== green || menu.active !== 'underline' || contrast(color(menu.ghost), color(menu.bg)) < 4.5 ||
+        menu.toggleFill !== green || contrast(color(menu.toggle), color(menu.toggleFill)) < 4.5) {
+      throw Error('Palette menu, toggle or accent paint changed: ' + JSON.stringify(menu));
+    }
+    await page.evaluate("document.querySelector('nav').classList.add('narrow')");
+    const narrow = await until(async () => {
+      const facts = await page.evaluate(measure);
+      return facts.coverage < .70 && facts.bg === hero.details && facts;
+    }, theme + ' narrow menu retains the ordinary surface');
+    results.push({theme,level,hero,menu,narrow});
+  }
   await writeFile('research-artifacts/primeit-menu-area.json',JSON.stringify(results,null,2));
   console.log(JSON.stringify(results));
 } finally { try { await closeBrowser(browser); } finally { await server.close(); } }

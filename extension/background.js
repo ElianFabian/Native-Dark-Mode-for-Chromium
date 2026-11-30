@@ -1,5 +1,5 @@
-import { DarkModeController } from './controller.js';
-import { RuleManager, isExtensionStore, isSeparatorEmphasis, matchingRule } from './rules.js';
+import { DarkModeController, websitePresetOptions } from './controller.js';
+import { RuleManager, isExtensionStore, isSeparatorEmphasis, matchingRule, selectWebsiteTheme } from './rules.js';
 import { createBackup, importBackup, mergeRules, parseConfigurationBackup } from './backup.js';
 import { fingerprintRendererSource } from './renderer-fingerprint.js';
 import { iconCdnPolicy, readCdnIcon, resolveCdnIcon } from './cdn-icon-resource.js';
@@ -10,7 +10,7 @@ const report = error => console.warn('Native Dark Mode:', error);
 const cdnDocuments = new Map();
 let cdnActive = 0;
 
-function activeCdnDocument(sender) {
+function activeTopDocument(sender) {
   const { tab, frameId, documentId, url } = sender;
   return Number.isInteger(tab?.id) && frameId === 0 && documentId &&
     sender.documentLifecycle === 'active' && /^https?:\/\//i.test(url ?? '') &&
@@ -19,12 +19,19 @@ function activeCdnDocument(sender) {
 
 async function cdnIconForFrame(source, sender) {
   const { tab, documentId, url } = sender;
-  if (!activeCdnDocument(sender)) return { status: 'inactive-document' };
+  if (!activeTopDocument(sender)) return { status: 'inactive-document' };
   const state = await controller.read(tab.id);
-  if (!state.enabled || state.suspended || !state.preset || !state.iconCdnOrigin) return { status: 'inactive-origin' };
+  if (!state.enabled || state.suspended || !state.preset || !state.iconCdnOrigin) {
+    return { status: 'inactive-origin' };
+  }
   const rule = matchingRule(await manager.list(), url);
-  const policy = iconCdnPolicy(rule, url);
-  if (rule?.preset !== state.preset || policy?.origin !== state.iconCdnOrigin) {
+  const { rulesPaused, autodetect } = await manager.ruleActivation();
+  const theme = selectWebsiteTheme(rule, rulesPaused, autodetect, url);
+  if (!theme || theme.preset !== state.preset || theme.autodetectUrl !== state.autodetectUrl) {
+    return { status: 'rule-mismatch' };
+  }
+  const policy = iconCdnPolicy(theme, url);
+  if (policy?.origin !== state.iconCdnOrigin) {
     return { status: 'rule-mismatch' };
   }
   const request = resolveCdnIcon(source, policy.origin, policy.path);
@@ -45,12 +52,13 @@ async function cdnIconForFrame(source, sender) {
 }
 
 async function snapshot(tabId) {
-  if (tabId === undefined) return { state: {}, ...await manager.configuration() };
+  const { rulesPaused, autodetect } = await manager.ruleActivation();
+  if (tabId === undefined) return { state: {}, ...await manager.configuration(), autodetect, rulesPaused };
   const rules = await manager.list();
   const tab = await chrome.tabs.get(tabId);
   const matching = isExtensionStore(tab.pendingUrl ?? tab.url) ? undefined : matchingRule(rules, tab.url ?? '');
   const policy = iconCdnPolicy(matching, tab.url);
-  return { state: await controller.read(tabId), rules, matching, effectiveCdnOrigin: policy?.origin };
+  return { state: await controller.read(tabId), rules, matching, effectiveCdnOrigin: policy?.origin, rulesPaused, autodetect };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
@@ -60,7 +68,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     return true;
   }
   if (message.type === 'note-icon-cdn-v1') {
-    if (!activeCdnDocument(sender)) return;
+    if (!activeTopDocument(sender)) return;
     void Promise.resolve(manager.noteIconCdn(sender.tab.id, sender.url, message.origin)).then(
       () => reply(true), error => { report(error); reply(false); });
     return true;
@@ -70,27 +78,62 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     void fingerprintRendererSource(message.source).then(digest => reply({ digest }), () => reply({ digest: null }));
     return true;
   }
+  if (message.type === 'website-restored') {
+    if (activeTopDocument(sender)) void manager.apply(sender.tab.id, false, { restored: true }).catch(report);
+    return;
+  }
   if (message.type === 'website-preset' && Number.isInteger(sender.tab?.id)) {
-    // Only return the active preset. Embedded documents do not receive stored rules.
-    if (isExtensionStore(sender.tab.url)) {
+    const { tab, frameId, url } = sender;
+    // Chrome can still report the outgoing tab URL at document_start.
+    const topDocument = frameId === 0 && sender.documentLifecycle === 'active' && /^https?:\/\//i.test(url ?? '');
+    const address = topDocument ? url : tab.url;
+    if (isExtensionStore(address)) {
       reply({});
       return;
     }
-    void controller.read(sender.tab.id).then(async state => {
-      if (!state.preset) return {};
-      const rule = matchingRule(await manager.list(), sender.tab.url ?? '');
-      const cdnOrigin = iconCdnPolicy(rule, sender.tab.url)?.origin;
-      return rule?.enabled && rule.preset === state.preset
-        ? { preset: state.preset, emphasizeSeparators: rule.emphasizeSeparators,
-            ...(state.preset === 'chromium' && rule.attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
-            ...(sender.frameId === 0 && state.iconCdnOrigin && state.iconCdnOrigin === cdnOrigin
-              ? { iconCdnOrigin: state.iconCdnOrigin } : {}) } : {};
+    const stateRequest = controller.read(tab.id);
+    const configurationRequest = topDocument
+      ? manager.rendererConfiguration({ ...tab, url: address })
+      : stateRequest.then(state => state.preset ? manager.rendererConfiguration(tab) : undefined);
+    void Promise.all([stateRequest, configurationRequest]).then(([state, configuration]) => {
+      if (!configuration || state.suspended) return {};
+      const { rule, paused, settings, cached } = configuration;
+      const theme = selectWebsiteTheme(rule, paused, settings, address);
+      if (!theme?.preset) return {};
+      const restored = topDocument && message.restored === true && (!tab.pendingUrl || tab.pendingUrl === address);
+      const automatic = Boolean(theme.autodetectUrl);
+      const active = theme.preset === state.preset && theme.autodetectUrl === state.autodetectUrl;
+      const cachedStartup = automatic && topDocument && Boolean(cached) && cached !== 'skip';
+      if (automatic) {
+        if (cached === 'skip' || (!cachedStartup && !(active && (restored || (tab.status === 'complete' && !tab.pendingUrl))))) {
+          return {};
+        }
+      } else if (!active) {
+        return {};
+      }
+      const origin = frameId === 0 ? iconCdnPolicy(theme, address)?.origin : undefined;
+      return { ...websitePresetOptions(theme),
+        ...(cachedStartup || restored ? { immediate: true } : {}),
+        ...(origin && (automatic || origin === state.iconCdnOrigin) ? { iconCdnOrigin: origin } : {}) };
     }).then(reply, () => reply({}));
     return true;
   }
   const fromManager = sender.url === chrome.runtime.getURL('options.html');
+  if (sender.url === chrome.runtime.getURL('popup.html') && message.type === 'toggle-autodetect' &&
+      typeof message.enabled === 'boolean') {
+    void manager.setAutodetectEnabled(message.enabled).then(result => {
+      void manager.applyAll().catch(report);
+      reply(result);
+    }, error => reply({ error: String(error.message ?? error) }));
+    return true;
+  }
   if (!fromManager && !Number.isInteger(message.tabId)) return;
   const result = (async () => {
+    if (fromManager && message.type === 'pause-rules' && typeof message.paused === 'boolean') {
+      await manager.setRulesPaused(message.paused);
+      void manager.applyAll().catch(report);
+      return snapshot(undefined);
+    }
     if (fromManager && message.type === 'empty-trash' && Array.isArray(message.ids)) {
       await manager.emptyTrash(message.ids);
       return snapshot(undefined);
@@ -98,6 +141,20 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (fromManager && message.type === 'save-defaults') {
       await manager.saveDefaults(message.value);
       return snapshot(undefined);
+    }
+    if (fromManager && message.type === 'save-autodetect') {
+      const result = await manager.saveAutodetect(message.value);
+      void manager.applyAll().catch(report);
+      return result;
+    }
+    if (fromManager && message.type === 'list-autodetect-cache') return manager.autodetectCacheSnapshot();
+    if (fromManager && message.type === 'clear-autodetect-cache') {
+      await manager.clearAutodetectCache();
+      return { cache: {} };
+    }
+    if (fromManager && message.type === 'delete-autodetect-cache-entry') {
+      const cache = await manager.updateAutodetectCache(message.address, 'forget');
+      return { cache };
     }
     if (message.type === 'export') {
       const configuration = await manager.enqueueMutation(() => manager.configuration());
@@ -132,13 +189,20 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     else if (message.type !== 'status') throw new Error('Unknown request.');
     if (message.type === 'status' && !fromManager) {
       const current = await snapshot(message.tabId);
-      if (current.matching?.enabled && current.matching.preset !== undefined &&
-          (current.state.preset !== current.matching.preset ||
-            current.state.emphasizeSeparators !== current.matching.emphasizeSeparators ||
-            current.state.attenuateIntenseBackgrounds !== (current.matching.preset === 'chromium'
-              ? current.matching.attenuateIntenseBackgrounds : undefined) ||
-            current.state.iconCdnOrigin !== current.effectiveCdnOrigin)) {
+      // Opening the popup is a chance to inspect the current document after
+      // a previous load-time probe missed the page's settled appearance.
+      if (sender.url === chrome.runtime.getURL('popup.html') && current.autodetect.enabled &&
+          !current.state.enabled && !current.state.suspended && current.matching?.enabled !== false) {
         void manager.apply(message.tabId).catch(report);
+      }
+      if (!current.rulesPaused && !current.autodetect.enabled && current.matching?.enabled && current.matching.preset) {
+        const expected = websitePresetOptions(current.matching);
+        if (current.state.preset !== expected.preset ||
+            current.state.emphasizeSeparators !== expected.emphasizeSeparators ||
+            current.state.attenuateIntenseBackgrounds !== expected.attenuateIntenseBackgrounds ||
+            current.state.iconCdnOrigin !== current.effectiveCdnOrigin) {
+          void manager.apply(message.tabId).catch(report);
+        }
       }
       return current;
     }
@@ -157,9 +221,40 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   return true;
 });
 
-chrome.tabs.onUpdated.addListener((tabId, change) => {
+const pendingLightRechecks = new Map();
+function cancelLightRecheck(tabId) {
+  clearTimeout(pendingLightRechecks.get(tabId));
+  pendingLightRechecks.delete(tabId);
+}
+
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  if (change.url || change.status === 'loading' || change.status === 'complete') cancelLightRecheck(tabId);
   if (change.url || change.status === 'loading' || change.status === 'complete') {
-    void manager.apply(tabId).catch(report);
+    const applied = manager.apply(tabId, false, { loading: change.status === 'loading' });
+    void applied.catch(report);
+    if (change.status === 'complete' && /^https?:\/\//i.test(tab.url ?? '')) {
+      // Client-rendered pages can still replace placeholders after window load.
+      // Recheck once outside the controller queue; a navigation cancels it.
+      pendingLightRechecks.set(tabId, setTimeout(() => {
+        pendingLightRechecks.delete(tabId);
+        void (async () => {
+          const state = await applied;
+          if (state.enabled || state.suspended) return;
+          const current = await chrome.tabs.get(tabId);
+          if (current.url !== tab.url || current.status !== 'complete' || current.pendingUrl) return;
+          const { settings, rule, cached } = await manager.rendererConfiguration(current);
+          if (settings.enabled && rule?.enabled !== false && cached !== 'skip') await manager.apply(tabId);
+        })().catch(report);
+      }, 850));
+    }
+  }
+});
+chrome.tabs.onActivated.addListener(({ tabId }) => {
+  void controller.tabActivated(tabId).catch(report);
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes.rules || changes.rulesPaused || changes.autodetect || changes.autodetectCache)) {
+    manager.invalidateRendererConfiguration();
   }
 });
 chrome.runtime.onStartup.addListener(() => { void manager.applyAll().catch(report); });
@@ -168,5 +263,6 @@ chrome.debugger.onDetach.addListener((source, reason) => {
   if (source.tabId !== undefined) void controller.disconnected(source.tabId, reason).catch(report);
 });
 chrome.tabs.onRemoved.addListener(tabId => {
+  cancelLightRecheck(tabId);
   void controller.enqueue(tabId, () => chrome.storage.session.remove(`tab:${tabId}`)).catch(report);
 });

@@ -823,22 +823,25 @@ try {
     };
     const baseline = await read(), source = await capture();
     const surfaces = {bar:.8,view:.5,panel:.7,list:.9,'row-two':.7};
-    for (const level of ['off','maximum']) {
-      await browser.rule(url,'chromium',level);
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url,theme,level);
       const facts = await settled(read, f => Object.entries(surfaces).every(([id,alpha]) => color(f[id].bg)?.[3]===alpha),
-        level+' OKLab surfaces with authored alpha');
+        theme+' '+level+' OKLab surfaces with authored alpha');
       const image = await capture();
       for (const id of Object.keys(surfaces)) {
         const backing = at(image,facts[id].box);
-        if (at(source,baseline[id].box)[0] < 200 || backing[0] > 70 || contrast(color(facts[id].color),backing) < 7 ||
+        if (at(source,baseline[id].box)[0] < 200 || backing[0] > (theme === 'soft' ? 90 : 70) || contrast(color(facts[id].color),backing) < 7 ||
             String(facts[id].box) !== String(baseline[id].box) || facts[id].blur !== baseline[id].blur) {
           throw Error('Translucent surface contrast, blur or geometry regressed: '+id);
         }
       }
       if (facts.art.src !== baseline.art.src || facts.art.filter !== 'none' ||
           String(at(image,facts['authored-dark'].box)) === String(at(image,facts.panel.box)) ||
-          facts['authored-dark'].bg !== baseline['authored-dark'].bg ||
-          facts['row-one'].bg !== baseline['row-one'].bg ||
+          (theme === 'chromium' && (facts['authored-dark'].bg !== baseline['authored-dark'].bg ||
+            facts['row-one'].bg !== baseline['row-one'].bg)) ||
+          (theme !== 'chromium' && (color(facts['authored-dark'].bg)?.[3] !== .8 ||
+            color(facts['row-one'].bg)?.[3] !== .75 ||
+            contrast(at(image,facts['row-one'].box), at(image,facts['row-two'].box)) < 1.25)) ||
           String(at(image,facts['row-one'].box)) === String(at(image,facts['row-two'].box)))
         throw Error('Authored dark fill, selected tint or multicolor artwork lost');
       await page.evaluate(`document.getElementById('row-one').setAttribute('aria-selected','false');
@@ -847,12 +850,13 @@ try {
         level+' selected and idle paint swap');
       await page.evaluate(`document.getElementById('row-one').setAttribute('aria-selected','true');
         document.getElementById('row-two').setAttribute('aria-selected','false');`);
-      results.push({case:'voicechooser-oklab',theme:'chromium',level,passed:true});
+      results.push({case:'voicechooser-oklab',theme,level,passed:true});
     }
     await browser.rule(url,'source');
     await settled(read, f => Object.keys(surfaces).every(id=>f[id].bg===baseline[id].bg), 'OKLab source restored');
   });
   await runCase('tintype-sticky-header', async () => {
+    const stickyHeaderCase = 'tintype-sticky-header';
     const url = server.base + '/fixtures/diagnostics/tintype-sticky-header.html';
     await browser.rule(url, 'source');
     await page.send('Page.navigate', {url});
@@ -909,7 +913,26 @@ try {
       await move(1,1);
       await scroll(0);
       await settled(read, f=>sameHeader(f) && !f.hovered && f.scroll===0 && f.about===atTop.about, level+' Tintype leaves hover');
-      results.push({case:'tintype-sticky-header',theme:'chromium',level,passed:true});
+      results.push({case:stickyHeaderCase,theme:'chromium',level,passed:true});
+    }
+    for (const theme of ['soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url, theme, level);
+      const sameHeader = f => color(f.fill)?.[3] === .85 && color(f.localFill)?.[3] === .85 &&
+        f.fill !== f.localFill && f.blur === source.blur && String(f.layout) === String(source.layout) &&
+        String(f.iconBox) === String(source.iconBox) && f.strokeWidth === source.strokeWidth;
+      const top = await settled(read, f => sameHeader(f) && f.scroll === 0, theme+' separated sticky header');
+      const backing = await pixel(25,20);
+      if (contrast(backing, await pixel(25,70)) < 1.3 ||
+          [top.stroke,top.wordmark,top.about].some(ink => contrast(color(ink),backing) < 4.5))
+        throw Error('Tintype palette header boundary or ink contrast regressed');
+      await scroll(470);
+      const scrolled = await settled(read, f => sameHeader(f) && f.scroll === 470, theme+' header after scroll');
+      const scrolledBacking = await pixel(25,20);
+      if ([scrolled.stroke,scrolled.wordmark,scrolled.about].some(ink => contrast(color(ink),scrolledBacking) < 4.5))
+        throw Error('Tintype palette header lost contrast on scroll');
+      await scroll(0);
+      await settled(read, f => sameHeader(f) && f.scroll === 0, theme+' header back at top');
+      results.push({case:'tintype-sticky-header',theme,level,passed:true});
     }
     await browser.rule(url,'source');
     const restored = await sourcePaint(read, 'restored Tintype header');
@@ -920,23 +943,24 @@ try {
     await browser.rule(url,'source'); await page.send('Page.navigate',{url});
     await until(()=>page.evaluate("document.documentElement.dataset.fixtureReady==='yes'"),'widget icon assets loaded');
     const read=()=>page.evaluate(`Object.fromEntries(
-      ['card-icon','card-path','card-badge','whisper','female','mixed-webp','disabled-whisper','mixed-art','unreadable','readable','lightning','dark-backdrop',
+      ['card-icon','card-path','card-badge','whisper','female','female-tile','mixed-webp','colored-veil','disabled-whisper','mixed-art','unreadable','readable','lightning','dark-backdrop',
        'folder-label','plain-nav','raster-nav','visible-raster','nav-logo-control','font-action','font-action-glyph','without-glyph','kilo-control','kilo-stroke','kilo-label','kilo-independent'].map(id=>{
         const e=document.getElementById(id), s=getComputedStyle(e);
         const {x,y,width,height}=e.getBoundingClientRect();
         return [id,{box:[x,y,width,height],stroke:s.stroke,src:e.currentSrc,natural:e.naturalWidth,
-          filter:s.filter,bg:s.backgroundColor,color:s.color,image:s.backgroundImage,
-          before:getComputedStyle(e,'::before').color,outline:s.outlineStyle}];
+          filter:s.filter,bg:s.backgroundColor,color:s.color,ink:s.webkitTextFillColor,image:s.backgroundImage,
+          before:getComputedStyle(e,'::before').webkitTextFillColor,outline:s.outlineStyle}];
       }))`);
     const source=await read();
     if (source.whisper.natural!==1920 || String(source.whisper.box.slice(2))!=='20,20' ||
         source.female.natural!==64 || String(source.female.box.slice(2))!=='20,20' ||
-        !source['card-path'].stroke.startsWith('lab(') || source['kilo-control'].bg!=='rgb(8, 202, 74)' ||
+        !source['female-tile'].image.includes('oklab(') || !source['card-path'].stroke.startsWith('lab(') ||
+        source['kilo-control'].bg!=='rgb(8, 202, 74)' ||
         source['kilo-stroke'].stroke!==source['kilo-label'].color || source['kilo-independent'].stroke===source['kilo-label'].color)
       throw Error('Widget fixture no longer retains the reported source paint');
     for(const theme of ['chromium','soft','contrast']) for(const level of ['off','maximum']) {
       await browser.rule(url,theme,level);
-      const facts=await settled(read,f=>(theme!=='chromium' || f.whisper.filter!=='none' && f.female.filter!=='none') &&
+      const facts=await settled(read,f=>f.whisper.filter!=='none' && f.female.filter!=='none' &&
         f.readable.filter!=='none' && f.lightning.filter!=='none' &&
         f['card-path'].stroke!==source['card-path'].stroke && f['raster-nav'].filter!=='none',
         theme+' '+level+' widget icons')
@@ -947,8 +971,13 @@ try {
         const offset=(y*image.width+x)*4;
         return [...image.pixels.subarray(offset,offset+3),1];
       };
-      const readableIcons = ['card-icon','whisper','readable','lightning','raster-nav'];
-      if (theme === 'chromium') readableIcons.push('female');
+      const tile=facts['female-tile'];
+      const [tileX,tileY]=tile.box;
+      if (!tile.image.includes('linear-gradient(') || !tile.image.includes('0.9') || !tile.image.includes('0.5') ||
+          contrast(pixel(Math.ceil(tileX)+6,Math.ceil(tileY)+20), [255,255,255,1]) < 4.5 ||
+          facts['colored-veil'].image!==source['colored-veil'].image)
+        throw Error('Neutral gradient opacity or colored gradient preservation changed');
+      const readableIcons = ['card-icon','whisper','female','readable','lightning','raster-nav'];
       for(const id of readableIcons) {
         const [x,y,w,h]=facts[id].box;
         const backing=pixel(Math.ceil(x)+1,Math.ceil(y)+1);
@@ -966,10 +995,11 @@ try {
       }
       if(theme==='chromium' && facts['folder-label'].color!==facts['plain-nav'].color)
         throw Error('Equivalent navigation labels have different ink');
-      if(theme==='chromium'){
-        const matchedLink = f => f['kilo-stroke'].stroke === f['kilo-label'].color &&
-          contrast(color(f['kilo-label'].color), color(f['kilo-control'].bg)) >= 4.5;
+      {
+        const matchedLink = f => f['kilo-stroke'].stroke === f['kilo-label'].ink &&
+          contrast(color(f['kilo-label'].ink), color(f['kilo-control'].bg)) >= 4.5;
         if (!matchedLink(facts) || facts['kilo-independent'].stroke !== source['kilo-independent'].stroke ||
+            facts['kilo-control'].bg !== source['kilo-control'].bg ||
             String(facts['kilo-control'].box.slice(2)) !== String(source['kilo-control'].box.slice(2)))
           throw Error('Nested SVG and label colors diverged: '+JSON.stringify([facts['kilo-stroke'],facts['kilo-label']]));
         const [kx,ky,kw,kh] = facts['kilo-control'].box;
@@ -980,27 +1010,92 @@ try {
         await settled(read,f=>f['kilo-control'].outline==='solid' && matchedLink(f),'focused nested SVG and label');
         await page.evaluate("document.querySelector('#kilo-control').blur()");
         const action=facts['font-action'], glyph=facts['font-action-glyph'];
-        if(action.color!==glyph.before || contrast(color(action.color),color(action.bg))<4.5 ||
-            facts['without-glyph'].bg!==source['without-glyph'].bg ||
+        if(action.ink!==glyph.before || contrast(color(action.ink),color(action.bg))<4.5 ||
+            (theme==='chromium' && facts['without-glyph'].bg!==source['without-glyph'].bg) ||
             String(glyph.box.slice(2))!==String(source['font-action-glyph'].box.slice(2))){
           throw Error('Generated action glyph or preservation contrast changed: '+JSON.stringify({action,glyph}));
         }
         const [x,y,w,h]=action.box;
         await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+w/2,y:y+h/2});
-        await settled(read,f=>f['font-action-glyph'].before===f['font-action'].color &&
-          contrast(color(f['font-action'].color),color(f['font-action'].bg))>=4.5, 'hovered action glyph and label');
+        await settled(read,f=>f['font-action-glyph'].before===f['font-action'].ink &&
+          contrast(color(f['font-action'].ink),color(f['font-action'].bg))>=4.5, 'hovered action glyph and label');
         await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});
         await page.evaluate("document.querySelector('#font-action').focus()");
         await settled(read,f=>f['font-action'].outline==='solid' &&
-          f['font-action-glyph'].before===f['font-action'].color,'focused action glyph and label');
+          f['font-action-glyph'].before===f['font-action'].ink,'focused action glyph and label');
         await page.evaluate("document.querySelector('#font-action').blur()");
       }
       results.push({case:'widget-icon-contrast',theme,level,passed:true});
     }
     await browser.rule(url,'source');
     await settled(read,f=>f.whisper.filter==='none' && f.female.filter==='none' && f.readable.filter==='none' &&
+      f['female-tile'].image===source['female-tile'].image && f['colored-veil'].image===source['colored-veil'].image &&
       f['card-path'].stroke===source['card-path'].stroke && f['raster-nav'].filter==='none' &&
       f['font-action'].bg===source['font-action'].bg, 'widget icon source restored');
+  });
+  await runCase('android-header-contrast', async () => {
+    const url = server.base + '/fixtures/diagnostics/android-header-contrast.html';
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    try {
+      await browser.rule(url, 'source');
+      await page.send('Page.navigate', { url });
+      await until(() => page.evaluate("document.documentElement?.dataset.fixtureReady === 'yes'"), 'Android wordmarks and Material Icons loaded');
+      const read = () => page.evaluate(`(() => {
+        const readElement = id => {
+          const node = document.getElementById(id);
+          const style = getComputedStyle(node), before = getComputedStyle(node, '::before');
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return { box: [x,y,width,height], content: style.content, src: node.currentSrc, bg: style.backgroundColor,
+            glyph: before.webkitTextFillColor, ligature: before.content, outline: style.outlineStyle,
+            expanded: node.getAttribute('aria-expanded') };
+        };
+        return Object.fromEntries(['android-header','android-wordmark','android-menu-button','android-disabled-button',
+          'android-content-picture'].map(id => [id.replace('android-',''), readElement(id)]));
+      })()`);
+      const source = await read();
+      const authoredBox = element => String(element.box.slice(2));
+      if (!source.wordmark.src.endsWith('android-developers-light.png') || authoredBox(source.wordmark) !== '137,32' ||
+          authoredBox(source['menu-button']) !== '54,48' || source['menu-button'].glyph !== 'rgb(95, 99, 104)' ||
+          source['menu-button'].ligature !== '"arrow_drop_down"') throw Error('Android source fixture geometry or paint changed');
+      const readable = facts => contrast(color(facts['menu-button'].glyph), color(facts.header.bg)) >= 4.5;
+      for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+        await browser.rule(url, theme, level);
+        const facts = await settled(read, f => readable(f) && f.wordmark.content.includes('android-developers-dark.png'),
+          theme + ' ' + level + ' Android header').catch(async error => { throw Error(error.message + ' ' + JSON.stringify(await read())); });
+        const [x,y,w,h] = facts.wordmark.box;
+        const {data} = await page.send('Page.captureScreenshot', { format: 'png' });
+        const screenshot = decodeScreenshotPng(Buffer.from(data, 'base64'));
+        const pixel = (col,row) => screenshot.pixels.subarray((row * screenshot.width + col) * 4, (row * screenshot.width + col) * 4 + 3);
+        let green = 0, bright = 0;
+        for (let row = Math.ceil(y); row < Math.floor(y+h); row++) for (let col = Math.ceil(x); col < Math.floor(x+w); col++) {
+          const [r,g,b] = pixel(col,row);
+          if (col < x + 40 && g > r + 25 && g > b + 15) green++;
+          if (col > x + 44 && Math.min(r,g,b) > 175) bright++;
+        }
+        if (green < 20 || bright < 20 || facts.wordmark.src !== source.wordmark.src ||
+            authoredBox(facts.wordmark) !== authoredBox(source.wordmark) ||
+            authoredBox(facts['menu-button']) !== authoredBox(source['menu-button']) ||
+            facts['menu-button'].ligature !== source['menu-button'].ligature ||
+            facts['disabled-button'].glyph !== source['disabled-button'].glyph ||
+            facts['content-picture'].content !== source['content-picture'].content) {
+          throw Error('Android wordmark pixels or menu preservation changed: ' + JSON.stringify({ green, bright, facts }));
+        }
+        await page.evaluate("document.querySelector('#android-menu-button').focus()");
+        await settled(read, f => readable(f) && f['menu-button'].outline === 'solid', 'focused Android menu icon');
+        const [mx,my,mw,mh] = facts['menu-button'].box;
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mx+mw/2, y: my+mh/2 });
+        await page.evaluate("document.querySelector('#android-menu-button').click()");
+        await settled(read, f => readable(f) && f['menu-button'].expanded === 'true', 'expanded hovered Android menu icon');
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+        await page.evaluate("document.querySelector('#android-menu-button').click(); document.querySelector('#android-menu-button').blur()");
+        results.push({case:'android-header-contrast',theme,level,passed:true});
+      }
+      await browser.rule(url, 'source');
+      await settled(read, f => f.wordmark.content === source.wordmark.content &&
+        f['menu-button'].glyph === source['menu-button'].glyph, 'Android source restored');
+    } finally {
+      await page.send('Emulation.setEmulatedMedia', { features: [] });
+    }
   });
   await runCase('fixed-artwork-hero', async () => {
     const url=server.base+'/fixtures/diagnostics/fixed-artwork-hero.html';
@@ -1018,12 +1113,12 @@ try {
       return [...image.pixels.subarray(offset,offset+3),1];
     };
     const source=await read(), pixels=await capture();
-    for(const level of ['off','maximum']){
-      await browser.rule(url,'chromium',level);
+    for(const theme of ['soft','contrast','chromium']) for(const level of ['off','maximum']){
+      await browser.rule(url,theme,level);
       const hasOverlay=f=>f.art.image.startsWith('linear-gradient(') && f.art.image.endsWith(source.art.image);
       const facts=await settled(read,f=>hasOverlay(f) && f['rail-stroke'].ink!==source['rail-stroke'].ink &&
         f['chip-icon'].filter!=='none' && f['sidebar-mark'].filter!=='none',
-        level+' isolated artwork and rail paint');
+        theme+' '+level+' isolated artwork and rail paint');
       const image=await capture(), [x,y,w,h]=facts['rail-icon'].box;
       const backdrop=pixel(image,Math.round(x)-2,Math.round(y+h/2));
       let ratio=0;
@@ -1064,7 +1159,7 @@ try {
           facts.art.box[2]<image.width*.95)
         throw Error('Fixed hero artwork or foreground pixel contrast changed: '+
           JSON.stringify({ratio,backdrop,posterPixel,sourcePosterPixel,source,facts}));
-      results.push({case:'fixed-artwork-hero',theme:'chromium',level,passed:true});
+      results.push({case:'fixed-artwork-hero',theme,level,passed:true});
     }
     const [bx,by,bw,bh]=(await read())['sidebar-button'].box;
     await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:bx+bw/2,y:by+bh/2});
@@ -1176,22 +1271,29 @@ try {
     await hover();
     await settled(read, f => f.head === 'rgb(253, 253, 253)' && f.inks[2] === 'rgb(84, 229, 13)', 'authored card hover');
     await leave();
-    for (const level of ['off','maximum']) {
-      await browser.rule(url, 'chromium', level);
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url, theme, level);
+      const maxSurfaceRed = theme === 'chromium' ? 50 : 80;
       const readable = (f, backing) => f.inks.every(ink=>contrast(color(ink),color(backing)) >= 4.5) &&
         contrast(color(f.title),color(backing)) >= 4.5 && f.control === source.control;
-      await settled(read, f => color(f.card)?.[0]<50 && f.head===source.head && readable(f,f.card), 'job card rest '+level);
+      const rest = await settled(read, f => color(f.card)?.[0]<maxSurfaceRed && f.head===source.head && readable(f,f.card), 'job card rest '+theme+' '+level)
+        .catch(async error => { throw Error(error.message + ': ' + JSON.stringify(await read())); });
       for (let cycle=0; cycle<2; cycle++) {
         await hover();
-        const f = await settled(read, f => color(f.head)?.[3]===1 && color(f.head)[0]<50 &&
-          contrast(color(f.head),color(f.card))>=1.10 && readable(f,f.head), 'job card hover '+level);
+        const f = await settled(read, f => color(f.head)?.[3]===1 && color(f.head)[0]<maxSurfaceRed &&
+          contrast(color(f.head),color(theme === 'chromium' ? f.card : rest.card))>=1.10 &&
+          readable(f,f.head), 'job card hover '+theme+' '+level)
+          .catch(async error => { throw Error(error.message + ': ' + JSON.stringify(await read())); });
         const [r,g,b] = color(f.inks[2]);
-        if (g < 180 || g <= r+60 || g <= b+60 || f.badge !== source.badge ||
-            String(f.box.slice(2)) !== String(source.box.slice(2))) throw Error('Job card hover accent or geometry changed');
+        const accentGap = theme === 'chromium' ? 60 : 30;
+        if (g < 180 || g <= r+accentGap || g <= b+accentGap || f.badge !== source.badge ||
+            String(f.box.slice(2)) !== String(source.box.slice(2))) {
+          throw Error('Job card hover accent or geometry changed: '+JSON.stringify({theme,level,hover:f,source:source.box}));
+        }
         await leave();
         await settled(read, f => f.head===source.head && readable(f,f.card), 'job card leaves hover '+level);
       }
-      results.push({case:'primeit-job-card',theme:'chromium',level,passed:true});
+      results.push({case:'primeit-job-card',theme,level,passed:true});
     }
     await browser.rule(url, 'source');
     await settled(read, f => f.card === source.card && String(f.inks) === String(source.inks), 'restored job card');
@@ -1783,9 +1885,10 @@ try {
     for(const theme of ['chromium','soft','contrast']){let baseline;
       for(const level of ['off','very-low','low','medium','high','maximum']){
         await browser.rule(url,theme,level);
-        await until(async()=>{const f=await read();return ['filled','button'].every(id=>Math.max(...color(f[id].outside).slice(0,3))<128&&contrast(color(f[id].fill),color(f[id].outside))>=1.5&&(level!=='off'||f[id].shadow==='none'));},theme+'/'+level+' filled action separation')
+        // The preservation controls can still have source paint after the positive controls darken.
+        const f=await settled(read, f=>Math.max(...color(f.same.outside).slice(0,3))<128 &&
+          ['filled','button'].every(id=>Math.max(...color(f[id].outside).slice(0,3))<128&&contrast(color(f[id].fill),color(f[id].outside))>=1.5&&(level!=='off'||f[id].shadow==='none')),theme+'/'+level+' filled action separation')
           .catch(async e=>{throw Error(e.message+' '+JSON.stringify(await read()));});
-        const f=await read();
         for(const id of ['filled','button']){
           if(contrast(color(f[id].color),color(f[id].fill))<4.5)throw Error('Filled action text lost readability');
           if(level==='off'&&f[id].shadow!=='none')throw Error('Surface repair manufactured an Off frame');
@@ -1843,6 +1946,328 @@ try {
       }
       results.push({case:'kotlin-article',theme,level,passed:true});
     }}
+  });
+  await runCase('amazon-haul-backdrop', async () => {
+    const url = server.base + '/fixtures/diagnostics/amazon-haul-backdrop.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', { url });
+    await until(() => page.evaluate("Boolean(document.getElementById('card'))"), 'Haul backdrop fixture');
+    const read = () => page.evaluate(`Object.fromEntries(['canvas', 'card', 'banner'].map(id => {
+      const e = document.getElementById(id), s = getComputedStyle(e), r = e.getBoundingClientRect();
+      return [id, { image: s.backgroundImage, repeat: s.backgroundRepeat, size: s.backgroundSize, blend: s.backgroundBlendMode,
+        filter: s.filter, rect: [r.x, r.y, r.width, r.height] }];
+    }))`);
+    const sample = async () => {
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+      const { pixels, width } = decodeScreenshotPng(Buffer.from(data, 'base64'));
+      const gutter = [];
+      for (let y = 0; y < 210; y += 3) {
+        for (let x = 6; x < 180; x += 3) gutter.push(pixels[(y * width + x) * 4]);
+      }
+      const offset = (50 * width + Math.floor(width / 2)) * 4;
+      return { peak: Math.max(...gutter), low: Math.min(...gutter), banner: [...pixels.subarray(offset, offset + 3)] };
+    };
+    const source = await sourcePaint(read, 'repeating backdrop');
+    const original = await sample();
+    assertEvidence(source.canvas.repeat === 'repeat' && source.canvas.size === '210px auto' &&
+      original.peak >= 230 && original.peak - original.low >= 15, 'haul-source-gutters',
+    { tileSize: '210px auto', paleVisiblePattern: true }, { facts: source.canvas, ...original });
+    for (const theme of ['chromium', 'soft', 'contrast']) {
+      for (const level of ['off', 'maximum']) {
+        await browser.rule(url, theme, level);
+        const facts = await settled(read, f => f.canvas.blend === 'multiply', theme + ' ' + level + ' pale repeating backdrop');
+        assertEvidence(JSON.stringify(facts) === JSON.stringify({ ...source, canvas: { ...source.canvas, blend: 'multiply' } }),
+          'haul-pattern-preservation', { sourceImageAndGeometry: true, smallPattern: true, unfilteredContent: true }, facts);
+        const pixels = await sample();
+        assertEvidence(pixels.peak < 90 && pixels.peak - pixels.low >= 3 &&
+          pixels.banner.every((value, i) => value === original.banner[i]), 'haul-pattern-pixels',
+        { darkVisiblePattern: true, banner: original.banner }, pixels);
+        results.push({ case: 'amazon-haul-backdrop', theme, level, passed: true, ...pixels });
+      }
+    }
+    await browser.rule(url, 'source');
+    const restored = await sourcePaint(read, 'repeating backdrop restoration');
+    assertEvidence(JSON.stringify(restored) === JSON.stringify(source), 'haul-source-restored', source, restored);
+  });
+  await runCase('luma-canvas-tile', async () => {
+    const url = server.base + '/fixtures/diagnostics/luma-canvas-tile.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', { url });
+    await until(() => page.evaluate("Boolean(document.querySelector('#copy'))"), 'intrinsic tile fixture');
+    const read = () => page.evaluate(`(() => {
+      const body = getComputedStyle(document.body), control = document.querySelector('.swatch');
+      const swatch = getComputedStyle(control), r = control.getBoundingClientRect();
+      return { image: body.backgroundImage, size: body.backgroundSize, repeat: body.backgroundRepeat,
+        blend: body.backgroundBlendMode, ink: getComputedStyle(document.querySelector('#copy')).color,
+        swatch: { blend: swatch.backgroundBlendMode, image: swatch.backgroundImage, x: r.x, y: r.y } };
+    })()`);
+    const sample = async facts => {
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+      const { pixels, width } = decodeScreenshotPng(Buffer.from(data, 'base64'));
+      const pixel = (x, y) => {
+        const offset = (Math.round(y) * width + Math.round(x)) * 4;
+        return [...pixels.subarray(offset, offset + 3), 1];
+      };
+      const tile = [180, 186, 192, 198, 204, 210].flatMap(y =>
+        Array.from({ length: 36 }, (_, index) => pixel(18 + index, y)));
+      return { peak: Math.max(...tile.map(pixel => Math.max(...pixel.slice(0, 3)))),
+        pattern: new Set(tile.map(pixel => pixel.join(','))).size > 1,
+        contrast: Math.min(...tile.map(pixel => contrast(color(facts.ink), pixel))),
+        swatch: pixel(facts.swatch.x + 20, facts.swatch.y + 20) };
+    };
+    const source = await sourcePaint(read, 'intrinsic repeating tile');
+    const original = await sample(source);
+    assertEvidence(source.size === 'auto' && source.repeat === 'repeat' && original.peak >= 230 && original.pattern,
+      'luma-canvas-source', { originalTilePhotometry: true }, { source, original });
+    for (const theme of ['chromium', 'soft', 'contrast']) {
+      for (const level of ['off', 'maximum']) {
+        await browser.rule(url, theme, level);
+        const facts = await settled(read, f => f.blend === 'multiply' && f.ink !== source.ink, theme + ' intrinsic tile and ink');
+        const measured = await sample(facts);
+        assertEvidence(facts.image === source.image && facts.size === source.size && facts.repeat === source.repeat &&
+          facts.swatch.image === source.swatch.image && facts.swatch.blend === source.swatch.blend &&
+          measured.peak < 90 && measured.pattern && measured.contrast >= 4.5 &&
+          JSON.stringify(measured.swatch) === JSON.stringify(original.swatch),
+        'luma-canvas-contrast', { darkPattern: true, contrast: 4.5, originalSwatchPixels: true }, { facts, measured });
+        results.push({ case: 'luma-canvas-tile', theme, level, passed: true, ...measured });
+      }
+    }
+    await browser.rule(url, 'source');
+    await settled(read, f => JSON.stringify(f) === JSON.stringify(source), 'intrinsic tile restoration');
+  });
+  await runCase('luma-illustrated-card', async () => {
+    const url = server.base + '/fixtures/diagnostics/luma-illustrated-card.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', { url });
+    await until(() => page.evaluate("Boolean(document.querySelector('#card p'))"), 'illustrated card fixture');
+    const read = () => page.evaluate(`(() => {
+      const rect = node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x, y, width, height];
+      };
+      const styles = id => {
+        const element = document.getElementById(id), style = getComputedStyle(element);
+        return { image: style.backgroundImage, blend: style.backgroundBlendMode, size: style.backgroundSize,
+          position: style.backgroundPosition, radius: style.borderTopLeftRadius, rect: rect(element),
+          labels: [...element.querySelectorAll('h3,p')].map(label => {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            return { ink: getComputedStyle(label).color, rect: rect(range) };
+          }) };
+      };
+      return { card: styles('card'), photo: styles('photo') };
+    })()`);
+    const capture = async facts => {
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+      const { pixels, width } = decodeScreenshotPng(Buffer.from(data, 'base64'));
+      const pixel = (x, y) => {
+        const offset = (Math.round(y) * width + Math.round(x)) * 4;
+        return [...pixels.subarray(offset, offset + 3), 1];
+      };
+      const [x, y, w, h] = facts.card.rect;
+      const painted = facts.card.labels.map(({ ink, rect: [left, top, textWidth] }) =>
+        Math.min(...[.05, .25, .5, .75, .95].map(position =>
+          contrast(color(ink), pixel(left + textWidth * position, top - 2)))));
+      const artwork = [.86, .89, .92, .95, .98].map(position => pixel(x + w * position, y + h * .3));
+      const [photoX, photoY, photoW, photoH] = facts.photo.rect;
+      return { left: pixel(x + w * .035, y + h * .35), painted,
+        artworkRange: Math.max(...artwork.flatMap(value => value.slice(0, 3))) - Math.min(...artwork.flatMap(value => value.slice(0, 3))),
+        photo: pixel(photoX + photoW * .8, photoY + photoH * .25) };
+    };
+    const source = await sourcePaint(read, 'illustrated link');
+    const viewport = await page.evaluate('({width: innerWidth, height: innerHeight, deviceScaleFactor: devicePixelRatio, mobile: false})');
+    const original = await capture(source);
+    assertEvidence(source.card.blend === 'lighten, lighten' && source.card.image.startsWith('url(') &&
+      original.left.slice(0, 3).every(value => value >= 230), 'illustrated-card-source',
+    { paleLayer: true, artFirst: true }, { source, original });
+    const preserved = facts => facts.card.blend === 'normal, normal' &&
+      facts.card.image.startsWith('linear-gradient(') && facts.card.image.includes('.jpg') &&
+      facts.card.labels.every(({ ink }, index) => ink !== source.card.labels[index].ink);
+    for (const theme of ['chromium', 'soft', 'contrast']) {
+      for (const level of ['off', 'maximum']) {
+        await browser.rule(url, theme, level);
+        const facts = await settled(read, preserved, theme + ' illustrated card');
+        const painted = await capture(facts);
+        assertEvidence(painted.left.slice(0, 3).every(value => value < 90) && painted.artworkRange >= 24 &&
+          Math.min(...painted.painted) >= 4.5 && facts.photo.image === source.photo.image &&
+          JSON.stringify(painted.photo) === JSON.stringify(original.photo) &&
+          facts.card.radius === source.card.radius && facts.card.size === source.card.size &&
+          facts.card.position === source.card.position && JSON.stringify(facts.card.rect) === JSON.stringify(source.card.rect),
+        'illustrated-card-paint', { readableInk: true, distinctArt: true, originalGeometryAndPhoto: true }, { facts, painted });
+        const [x, y] = facts.card.rect;
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + 40, y: y + 20 });
+        await page.evaluate("document.querySelector('#card-link').focus()");
+        await settled(read, f => f.card.image === facts.card.image && f.card.blend === facts.card.blend, 'focused illustrated card');
+        await page.evaluate("document.querySelector('#card-link').blur()");
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+        if (level === 'off') {
+          await page.send('Emulation.setDeviceMetricsOverride', { ...viewport, width: 660 });
+          const narrower = await settled(read, f => preserved(f) && f.card.rect[2] < facts.card.rect[2] &&
+            f.card.image !== facts.card.image, theme + ' illustrated card resizes the shaded text area');
+          const narrowPixels = await capture(narrower);
+          assertEvidence(Math.min(...narrowPixels.painted) >= 4.5, 'illustrated-card-resized-ink',
+            { minimum: 4.5 }, { narrower, narrowPixels });
+          await page.send('Emulation.setDeviceMetricsOverride', viewport);
+          await settled(read, f => f.card.image === facts.card.image && f.card.rect[2] === facts.card.rect[2],
+            theme + ' illustrated card restores its wide paint');
+        }
+        results.push({ case: 'luma-illustrated-card', theme, level, passed: true, ...painted });
+      }
+    }
+    await browser.rule(url, 'source');
+    await settled(read, f => JSON.stringify(f) === JSON.stringify(source), 'illustrated card restoration');
+  });
+  await runCase('amazon-signin-wordmark', async () => {
+    const url = server.base + '/fixtures/diagnostics/amazon-signin-wordmark.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', { url });
+    await until(() => page.evaluate("Boolean(document.getElementById('art-control'))"), 'sign-in wordmark fixture');
+    const read = () => page.evaluate(`Object.fromEntries(['wordmark', 'light-control', 'art-control'].map(id => {
+      const element = document.getElementById(id), style = getComputedStyle(element), r = element.getBoundingClientRect();
+      return [id, { image: style.backgroundImage, position: style.backgroundPosition, filter: style.filter,
+        size: style.backgroundSize, rect: [r.x, r.y, r.width, r.height] }];
+    }))`);
+    const cropPixels = async facts => {
+      const [x, y, width, height] = facts.wordmark.rect;
+      const { data } = await page.send('Page.captureScreenshot', { format: 'png',
+        clip: { x: Math.ceil(x), y: Math.ceil(y), width, height, scale: 1 } });
+      return decodeScreenshotPng(Buffer.from(data, 'base64')).pixels;
+    };
+    const source = await sourcePaint(read, 'wordmark');
+    assertEvidence(source.wordmark.position === '-2px -168px' && source.wordmark.size === '512px 256px',
+      'wordmark-source-crop', { position: '-2px -168px', size: '512px 256px' }, source.wordmark);
+    const original = await cropPixels(source), dark = [], orange = [];
+    for (let index = 0; index < original.length; index += 4) {
+      const [r, g, b] = original.subarray(index, index + 3);
+      if (Math.max(r, g, b) < 50) dark.push(index);
+      if (r > 210 && g > 75 && g < 190 && b < 30) orange.push(index);
+    }
+    assertEvidence(dark.length >= 16 && orange.length >= 16, 'wordmark-source-inks',
+      { minimumPerInk: 16 }, { dark: dark.length, orange: orange.length });
+    for (const theme of ['chromium', 'soft', 'contrast']) {
+      for (const level of ['off', 'maximum']) {
+        await browser.rule(url, theme, level);
+        const facts = await settled(read, f => f.wordmark.image.startsWith('url("data:image/png'),
+          theme + ' ' + level + ' wordmark crop');
+        assertEvidence(facts.wordmark.filter === 'none' && ['light-control', 'art-control'].every(id =>
+          facts[id].image === source[id].image && facts[id].position === source[id].position && facts[id].filter === 'none') &&
+          JSON.stringify(facts.wordmark.rect) === JSON.stringify(source.wordmark.rect), 'wordmark-preservation',
+        { sourceGeometry: true, controls: true, noWholeImageFilter: true }, facts);
+        const pixels = await cropPixels(facts);
+        const lifted = dark.filter(i => Math.min(...pixels.subarray(i, i + 3)) >= 190).length;
+        const retained = orange.filter(i => [0, 1, 2].every(c => Math.abs(pixels[i + c] - original[i + c]) <= 2)).length;
+        assertEvidence(lifted >= dark.length * .9 && retained >= orange.length * .95, 'wordmark-recolored-pixels',
+          { minimumLifted: dark.length * .9, minimumRetained: orange.length * .95 }, { lifted, retained });
+        results.push({ case: 'amazon-signin-wordmark', theme, level, lifted, retained, passed: true });
+      }
+    }
+    await browser.rule(url, 'source');
+    const restored = await sourcePaint(read, 'wordmark restoration');
+    assertEvidence(JSON.stringify(restored) === JSON.stringify(source), 'wordmark-source-restored', source, restored);
+  });
+  await runCase('layered-content-contrast', async () => {
+    const url = server.base + '/fixtures/diagnostics/layered-content-contrast.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', { url });
+    await until(() => page.evaluate("Boolean(document.querySelector('[role=tablist]'))"), 'layered content fixture');
+    const read = () => page.evaluate(`(() => {
+      const courses = document.querySelector('#courses');
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      const box = node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x, y, width, height];
+      };
+      return {
+        courses: box(courses),
+        artwork: getComputedStyle(courses).backgroundImage,
+        control: getComputedStyle(document.querySelector('#artwork-control')).backgroundImage,
+        ink: [...courses.querySelectorAll('h3,i,p')].map(node => getComputedStyle(node).color),
+        tabs: tabs.map(tab => ({
+          selected: tab.ariaSelected, box: box(tab), ink: getComputedStyle(tab.firstElementChild).color,
+          fill: getComputedStyle(tab, '::after').backgroundColor,
+          frame: getComputedStyle(tab, '::before').backgroundImage
+        }))
+      };
+    })()`);
+    const source = await sourcePaint(read, 'layered content');
+    assertEvidence(source.artwork.includes('255, 255, 255, 0.9') &&
+      source.tabs[0].fill === 'rgb(243, 248, 255)' && source.tabs[0].frame.startsWith('conic-gradient('),
+    'layered-content-source', { paleVeil: true, generatedTabPaint: true }, source);
+    for (const theme of ['chromium', 'soft', 'contrast']) {
+      for (const level of ['off', 'maximum']) {
+        await page.evaluate("document.querySelector('[role=tab]').click()");
+        await browser.rule(url, theme, level);
+        const adapted = facts => facts.artwork !== source.artwork && facts.tabs[0].fill !== source.tabs[0].fill &&
+          color(facts.tabs[0].fill)?.[3] === 1;
+        const facts = await settled(read, adapted, theme + ' layered content fills');
+        const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+        const image = decodeScreenshotPng(Buffer.from(data, 'base64'));
+        const pixelAt = (x, y) => {
+          const offset = (Math.round(y) * image.width + Math.round(x)) * 4;
+          return [...image.pixels.subarray(offset, offset + 3), 1];
+        };
+        const [x, y, width, height] = facts.tabs[0].box;
+        const backing = pixelAt(x + 10, y + height / 2);
+        const tabRatio = contrast(color(facts.tabs[0].ink), backing);
+        const courseRatio = Math.min(...facts.ink.map(ink =>
+          contrast(color(ink), pixelAt(facts.courses[2] / 2 - 105, 160))));
+        assertEvidence(tabRatio >= 4.5 && courseRatio >= 4.5 &&
+          facts.control === source.control && facts.artwork.split(', url(')[1] === source.artwork.split(', url(')[1] &&
+          facts.tabs[0].frame === source.tabs[0].frame && facts.tabs[1].fill === source.tabs[1].fill &&
+          JSON.stringify(facts.courses) === JSON.stringify(source.courses) &&
+          JSON.stringify(facts.tabs[0].box) === JSON.stringify(source.tabs[0].box),
+        'layered-content-pixels', { contrast: 4.5, unchangedArtworkAndGeometry: true }, { tabRatio, courseRatio, width, facts });
+        await page.evaluate("document.querySelectorAll('[role=tab]')[1].click();document.querySelectorAll('[role=tab]')[1].focus()");
+        await settled(read, after => after.tabs[0].fill === source.tabs[1].fill && after.tabs[1].fill === facts.tabs[0].fill &&
+          after.tabs[1].selected === 'true', theme + ' tab selected after focus');
+        results.push({ case: 'layered-content-contrast', theme, level, tabRatio, courseRatio, passed: true });
+      }
+    }
+  });
+  await runCase('wrapped-article-card', async () => {
+    const url = server.base + '/fixtures/diagnostics/wrapped-article-card.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', { url });
+    await until(() => page.evaluate("Boolean(document.getElementById('flat'))"), 'wrapped article fixture');
+    const read = () => page.evaluate(`Object.fromEntries(['canvas', 'card', 'flat'].map(id => {
+      const element = document.getElementById(id), s = getComputedStyle(element), r = element.getBoundingClientRect();
+      return [id, { fill: s.backgroundColor, ink: s.color, shadow: s.boxShadow, border: s.borderTop,
+        radius: s.borderTopLeftRadius, box: [r.x, r.y, r.width, r.height] }];
+    }))`);
+    const ratio = facts => contrast(color(facts.card.fill), color(facts.canvas.fill));
+    const source = await sourcePaint(read, 'wrapped article');
+    assertEvidence(source.card.fill === 'rgb(255, 255, 255)' && source.card.fill === source.canvas.fill &&
+      source.card.shadow !== 'none' && source.card.radius === '8px' && source.card.border.startsWith('0px none'), 'wrapped-card-source',
+    { matchingWhiteFills: true, shadow: true, radius: '8px', borderWidth: 0 }, source);
+    for (const theme of ['chromium', 'soft', 'contrast']) {
+      let offEdge;
+      for (const level of ['off', 'maximum']) {
+        await browser.rule(url, theme, level);
+        const facts = await settled(read, f => ratio(f) >= 1.2 && f.canvas.fill !== source.canvas.fill,
+          theme + ' ' + level + ' wrapped article fill');
+        assertEvidence(facts.flat.fill === facts.canvas.fill && facts.flat.shadow === 'none' &&
+          facts.card.shadow.endsWith(source.card.shadow) && contrast(color(facts.card.ink), color(facts.card.fill)) >= 4.5 &&
+          facts.card.radius === source.card.radius && facts.card.border.startsWith('0px none') &&
+          JSON.stringify(facts.card.box) === JSON.stringify(source.card.box), 'wrapped-card-preservation',
+        { flatControl: true, authoredShadow: true, readableInk: true, unchangedGeometry: true }, facts);
+        const [x, y] = facts.card.box;
+        const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+        const image = decodeScreenshotPng(Buffer.from(data, 'base64'));
+        const pixel = dx => {
+          const offset = ((Math.floor(y) + 24) * image.width + Math.ceil(x) + dx) * 4;
+          return [...image.pixels.subarray(offset, offset + 3), 1];
+        };
+        const pixelRatio = contrast(pixel(12), pixel(-10));
+        assertEvidence(pixelRatio >= 1.18, 'wrapped-card-pixel-step', { minimum: 1.18 }, { actual: pixelRatio });
+        const edgeRatio = contrast(pixel(0), pixel(12));
+        if (level === 'off') offEdge = edgeRatio;
+        else assertEvidence(edgeRatio > offEdge + .1, 'wrapped-card-pixel-emphasis', { greaterThan: offEdge + .1 }, { edgeRatio });
+        await page.evaluate("document.querySelector('#author').focus(); document.querySelector('#card').classList.toggle('resample')");
+        await settled(read, f => f.card.fill === facts.card.fill && f.card.shadow === facts.card.shadow, theme + ' wrapped article resample');
+        await page.evaluate("document.querySelector('#author').blur()");
+        results.push({ case: 'wrapped-article-card', theme, level, contrast: ratio(facts), pixelRatio, edgeRatio, passed: true });
+      }
+    }
   });
   await runCase('clipped-heading-panel', async () => {
   const bannerUrl=server.base+'/fixtures/diagnostics/clipped-heading-panel.html';

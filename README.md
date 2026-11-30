@@ -6,7 +6,7 @@
 
 Use Chromium's built-in dark mode on the websites and sections you choose. Save a rule once and the extension applies it when you return.
 
-**Version 0.14.0** adds direct path exclusions and optional dimming for vivid backgrounds, and improves contrast for icons and interactive surfaces. [Release notes](docs/RELEASE-0.14.0.md)
+**Version 0.15.0** adds Autodetect for light pages, a searchable detection cache, and a global pause for saved rules. All three custom themes improve contrast for icons, gradients, and interactive surfaces. [Release notes](docs/RELEASE-0.15.0.md)
 
 This project was built with AI assistance using OpenAI Codex.
 
@@ -67,6 +67,18 @@ In **Simulated Native**, enable **Dim intense backgrounds** below the theme choi
 
 In the rule manager, open **Rule defaults** to choose the theme, separator level, scope, and domain switches for new rules. Entire website and Path section keep separate domain settings. Path section also lets you choose whether to include subpaths. Existing rules keep their settings. The parent-domain and regional-domain switches apply where the address supports them.
 
+Use **Pause all rules** next to **Saved websites and sections** to suspend saved themes. **Resume rules** reapplies the enabled rules. Each rule keeps its saved state. The pause is local to this browser profile and stays out of exports.
+
+Use the **Autodetect** switch beside the popup title to turn automatic theming on or off. In the rule manager, open **Autodetect** to choose a theme and separator level for clearly light pages with no applying rule, including pages whose enabled rule is paused. Autodetect starts off. Saved exclusions take priority, and automatic application creates no saved rule. Custom themes use the selected separator level. Native retains that choice for later use with a custom theme. Autodetect also has its own **Dim intense backgrounds** switch, available only with Simulated Native. It starts off. These preferences are stored locally.
+
+When Autodetect applies a theme, the toolbar icon shows `auto` and the popup names the applied theme. An active saved rule shows `on`. The popup also indicates when saved rules are paused.
+
+While Autodetect is on, it temporarily suspends enabled rules and disables the manual pause button. Turning it off restores the previous manual pause or resume setting.
+
+In **Manage rules → Autodetect**, choose a **Cache duration** from 24 hours to one year. The default is 24 hours. A cached light page can start theming while it loads. Search by domain or path and use **Remove** to recheck an individual address on its next visit. **Clear cache** confirms removal of all entries, including any manual choices stored by earlier versions. Query strings are part of the local cache address. Incognito tabs and addresses with a fragment are evaluated without the cache. Backups omit the cache.
+
+Closing **Autodetect** or **Rule defaults** with unsaved settings opens a discard confirmation.
+
 For an existing scope, theme, separator level, and supported scope-switch changes save immediately. Editing the address or changing between website and path scope still requires a save action. **Save settings** saves the scope and theme without changing an existing rule's enabled state. A new rule saved this way starts disabled. In the popup, switching a saved section to **Entire website** and saving replaces that section with the website rule.
 
 The trash icon beside **Save settings** shows the selected saved rule for the current host and asks for confirmation before moving it to **Trash**. For a regional rule, the icon is available on the host where the rule was saved, including its `www` alias. On other matching hosts, the popup offers a local exclusion. The trash icon is disabled for inherited rules, and its tooltip directs you to **Manage rules**.
@@ -85,7 +97,7 @@ More specific paths take priority. At the same path, a rule for a single domain 
 
 To exclude the current path from an enabled site or section, choose **Path section** in the popup, set **Include subpaths**, and select **Exclude this path**. You can also create a disabled rule for another path with **Save settings**. A saved rule for the exact path can be disabled directly.
 
-**Manage rules** opens a full tab where you can search and sort by name or date added, in either direction. **Group by domain** shows collapsible groups with an **Expand all / Collapse all** button. Dates are shown for rules with a saved creation date.
+**Manage rules** opens a full tab where you can search and sort by name or date added, in either direction. **Group by domain** shows collapsible groups with an **Expand all / Collapse all** button. The search and filters stay visible while you scroll the rules if there is room for the list. Dates are shown for rules with a saved creation date.
 
 **Remove** moves a rule to **Trash**, after the saved rules list. In a domain group, **Remove group** asks for confirmation before moving all its rules to Trash, including rules hidden by search. You can restore a rule with its settings, use **Delete permanently** on an individual entry, or choose **Empty trash**. Permanent deletion asks for confirmation. If a saved rule already occupies the same scope, the deleted copy stays in Trash when you try to restore it.
 

@@ -275,6 +275,7 @@ export const sharedCaseUnits = [
   { id: 'voicechooser-oklab', groups: ['surfaces', 'states'], includes: ['voicechooser-oklab'] },
   { id: 'tintype-sticky-header', groups: ['surfaces', 'states', 'icons'], includes: ['tintype-sticky-header'] },
   { id: 'widget-icon-contrast', groups: ['icons', 'images'], includes: ['widget-icon-contrast'] },
+  { id: 'android-header-contrast', groups: ['icons', 'images'], includes: ['android-header-contrast'] },
   { id: 'fixed-artwork-hero', groups: ['images', 'surfaces'], includes: ['fixed-artwork-hero'] },
   { id: 'side-illustration', groups: ['images', 'surfaces'], includes: ['side-illustration'] },
   { id: 'primeit-job-card', groups: ['icons', 'surfaces', 'states'], includes: ['primeit-job-card'] },
@@ -400,6 +401,36 @@ export const sharedCaseUnits = [
     "includes": [
       "kotlin-article"
     ]
+  },
+  {
+    "id": "amazon-haul-backdrop",
+    "groups": ["surfaces"],
+    "includes": ["amazon-haul-backdrop"]
+  },
+  {
+    "id": "luma-canvas-tile",
+    "groups": ["images", "surfaces"],
+    "includes": ["luma-canvas-tile"]
+  },
+  {
+    "id": "luma-illustrated-card",
+    "groups": ["images", "surfaces"],
+    "includes": ["luma-illustrated-card"]
+  },
+  {
+    "id": "amazon-signin-wordmark",
+    "groups": ["icons"],
+    "includes": ["amazon-signin-wordmark"]
+  },
+  {
+    "id": "layered-content-contrast",
+    "groups": ["images", "states"],
+    "includes": ["layered-content-contrast"]
+  },
+  {
+    "id": "wrapped-article-card",
+    "groups": ["cards"],
+    "includes": ["wrapped-article-card"]
   },
   {
     "id": "clipped-heading-panel",

@@ -13,6 +13,7 @@
   .voice-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%;
     overflow: hidden; background: linear-gradient(to right bottom, oklab(0.959998 -0.00000950694 0.000022471 / .9), oklab(0.959998 -0.00000950694 0.000022471 / .5)); }
   .voice-icon img { width: 20px; height: 20px; pointer-events: none; object-fit: contain; }
+  #colored-veil { background-image: linear-gradient(90deg, oklab(.96 0 0 / .9), oklab(.68 .14 .11 / .5)); }
   .docs { background: #faf9f5; color: #141413; }
   .docs a { display: flex; align-items: center; gap: 8px; color: inherit; }
   .docs .badge { display: flex; width: 20px; height: 20px; }
@@ -80,8 +81,9 @@
   </a>
 </section>
 <section class="voices" aria-label="Compact WebP tiles">
-  <button><span class="voice-icon"><img id="female" width="64" height="64" alt="" src="site-assets/voicechanger-female.webp"></span><span>Female</span></button>
+  <button><span id="female-tile" class="voice-icon"><img id="female" width="64" height="64" alt="" src="site-assets/voicechanger-female.webp"></span><span>Female</span></button>
   <button><span class="voice-icon"><img id="mixed-webp" width="64" height="64" alt="" src="compact-multicolor.webp"></span><span>Colored WebP</span></button>
+  <button><span id="colored-veil" class="voice-icon"></span><span>Synthetic colored gradient control</span></button>
 </section>
 <script type="module">
   // A normal image can display without CORS. The proof fetch must fail.

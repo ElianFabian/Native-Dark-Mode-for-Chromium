@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layered content contrast</title>
+<style>
+  @font-face {
+    font-family: 'Fixture Icons';
+    src: url('site-assets/android-material-icons.woff2') format('woff2');
+  }
+  body { margin: 0; background: white; font: 17px sans-serif; color: #212529; }
+  .courses {
+    display: grid;
+    place-items: center;
+    min-height: 340px;
+    background-image: linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,.99)), url('site-assets/deeplizard-course-artwork.svg');
+    background-position: 50% 15%, 50% 15%;
+    background-size: 1600px auto, 1600px auto;
+    background-repeat: no-repeat, no-repeat;
+  }
+  .courses a { color: inherit; text-decoration: none; text-align: center; }
+  .courses i { font: 24px 'Fixture Icons'; font-feature-settings: 'liga'; vertical-align: middle; }
+  #artwork-control {
+    min-height: 115px;
+    background-image: linear-gradient(rgba(255,255,255,.2), rgba(255,255,255,.3)), url('site-assets/deeplizard-course-artwork.svg');
+  }
+  .tabs { display: flex; justify-content: center; gap: 24px; padding: 28px; color: #00031f; }
+  .tab { position: relative; isolation: isolate; display: flex; padding: 14px 20px; border-radius: 12px; color: #00053d; }
+  .tab[aria-selected="true"] {
+    color: #696b6e; background: #f3f8ff;
+    box-shadow: 0 9px 80px rgb(0 0 0 / .07), 0 2px 18px rgb(0 0 0 / .04), 0 .6px 5px rgb(0 0 0 / .03);
+  }
+  .tab[aria-selected="true"]::before, .tab[aria-selected="true"]::after {
+    content: ""; position: absolute; z-index: -1; border-radius: inherit;
+  }
+  .tab[aria-selected="true"]::before { inset: 0; background: conic-gradient(#0b5cff, white, #0b5cff); }
+  .tab[aria-selected="true"]::after { inset: 1px; background: #f3f8ff; }
+  .tab div { color: #00053d; }
+</style>
+<section class="courses" id="courses">
+  <a href="#courses"><h3>Course <i>filter_4</i></h3><p>Learn the fundamentals</p></a>
+</section>
+<div class="courses" id="artwork-control" aria-label="Unrelated artwork"></div>
+<div class="tabs" role="tablist" aria-label="Use cases">
+  <div class="tab" role="tab" tabindex="0" aria-selected="true"><div>First subject</div></div>
+  <div class="tab" role="tab" tabindex="-1" aria-selected="false"><div>Second subject</div></div>
+</div>
+<script>
+  document.querySelector('.tabs').addEventListener('click', event => {
+    const selected = event.target.closest('[role=tab]');
+    if (!selected) return;
+    for (const tab of document.querySelectorAll('[role=tab]')) {
+      tab.ariaSelected = String(tab === selected);
+      tab.tabIndex = tab === selected ? 0 : -1;
+    }
+  });
+</script>
+</html>

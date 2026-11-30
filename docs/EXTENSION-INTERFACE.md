@@ -6,7 +6,7 @@ The [toolbar popup](../extension/popup.html) works on the active tab. It shows t
 
 Keep the address, scope chips, and switches together. Show Include subpaths last for path rules. The manager editor stays sticky on wide layouts and scrolls with the page. Keep appearance controls separate from website settings. The popup groups appearance in a menu, while the manager exposes its controls in the toolbar.
 
-Place Rule defaults beside the Rule editor heading. The manager uses a wider desktop workspace with space for all theme chips. The editor's activation and save actions share a row when space allows. While editing, Save settings and Cancel share that row. In Trash, stack Restore above Delete permanently and align both actions to the right.
+Group Rule defaults and Autodetect beside the Rule editor heading. The manager uses a wider desktop workspace with space for all theme chips. The editor's activation and save actions share a row when space allows. While editing, Save settings and Cancel share that row. In Trash, stack Restore above Delete permanently and align both actions to the right.
 
 Keep the popup compact by grouping the site and rule status with the title and placing theme descriptions on their chips as tooltips. Preserve control sizes and allow wrapping and scrolling at larger text scales.
 
@@ -24,9 +24,21 @@ In saved rule and Trash rows, give the address its own line above the state and 
 
 ## Rule workflows
 
+Keep search, ordering and grouping controls below the sticky toolbar while scrolling inside the saved rules card. Base stickiness on measured control and toolbar heights so the list retains room when text wraps or the viewport is short.
+
+The button beside Saved websites and sections pauses or resumes saved-rule application for the browser profile. Store the pause independently of the rules. A uniform translucent veil covers the card during the pause, and the resume button stays above it. The veil allows pointer input through to the list controls. Paused enabled scopes can use Autodetect. Exclusions still take priority, and the pause stays outside backups.
+
 The popup opens the matching saved rule or drafts a new one using Rule defaults. Defaults prefill new rules in both views and never change a saved rule on their own. Website and path defaults keep separate domain switches that can be edited together, and path defaults can include or exclude subpaths.
 
+The popup's **Autodetect** switch sits beside the title and can wrap at large text sizes. It shares a device-local preference with the manager's **Autodetect** dialog, which also offers the theme and separator level. Native disables editing the separator level and retains its value for custom themes. Autodetect keeps **Dim intense backgrounds** visible and enables it only for Simulated Native. The preference starts off. Simulated Native applies it on both newly detected and cached pages, and switching themes retains the preference. The controller reconciles automatic paint after an eligible top-level HTTP(S) page finishes loading with no matching rule or a paused enabled rule. The probe samples a bounded grid against authored paint and requires a clear majority of light points. An automatic theme is transient and never enters the rule list, Trash or rule backups.
+
+The popup indicates a global rule pause independently of the active tab's theme. Autodetect temporarily suspends enabled rules and announces the change. The manual pause control is unavailable while Autodetect is active and explains this on hover and focus. Turning Autodetect off restores the stored manual setting. A theme applied by Autodetect displays its translated name beneath the site heading and an `auto` toolbar badge. The controller restores a missing badge after confirming a custom theme on reload, or when a loaded tab with matching automatic state is selected. An applied saved rule displays `on`.
+
+The Autodetect cache lists exact HTTP(S) addresses including query strings, excluding fragments and supports filtering by address and removal by entry using the shared **Remove** button. The selectable detection lifetime is measured from the original detection and defaults to 24 hours. Month presets use 30 and 180 days and the year preset uses 365 days. An eligible cached decision can apply a custom theme to the visible viewport at document startup. An uncached page requires a completed document for author paint sampling. History traversal can restore a completed document from the browser cache. The restored document requests the current preset, then the controller reconciles its theme and badge. The clear action requires confirmation with Cancel focused first. It deletes detections and legacy manual choices while keeping saved rules and currently applied themes. An in-flight detection started before a confirmed clear cannot repopulate the cleared cache. Settings dialogs confirm discard when their draft differs from the values shown at opening. Cache removals are immediate and outside the settings draft.
+
 The popup and manager show **Dim intense backgrounds** below the theme choices when Simulated Native is selected. It starts off for rules without a saved choice. Rule defaults can prefill it for new rules. A saved scope keeps its choice when switching themes, and version 4 backups preserve it for rules, Trash and defaults.
+
+The popup keeps the selected separator level visible when Native is selected and disables the chips until a custom theme is selected.
 
 The scope identifies a hostname or a path. Subdomains, regional domains, and parent-domain scope broaden matching when the address supports them. [rules.js](../extension/rules.js) owns normalization and precedence. A more specific enabled rule can override a broader rule, and a disabled winning rule excludes the page.
 

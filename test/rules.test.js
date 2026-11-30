@@ -151,10 +151,13 @@ function integration() {
   const session = {};
   const calls = [];
   const tab = { id: 7, url: 'https://example.com/articles/one' };
-  const store = data => ({ get: async key => ({ [key]: data[key] }), set: async value => Object.assign(data, value) });
+  const store = data => ({
+    get: async keys => Object.fromEntries([keys].flat().map(key => [key, data[key]])),
+    set: async value => Object.assign(data, value)
+  });
   const api = {
     storage: { local: store(local), session: store(session) },
-    action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
+    action: { getBadgeText: async () => 'auto', setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
     tabs: { get: async () => tab, query: async () => [tab] },
     debugger: {
       attach: async () => calls.push('attach'), detach: async () => calls.push('detach'),
@@ -168,6 +171,131 @@ function integration() {
   const controller = new DarkModeController(api);
   return { api, controller, manager: new RuleManager(api, controller), tab, calls };
 }
+
+test('Autodetect reuses exact URL decisions, overrides enabled rules and respects exclusions', async () => {
+  const { api, manager, tab } = integration();
+  tab.status = 'complete';
+  let lastMessage;
+  api.tabs.sendMessage = async (_id, message) => { lastMessage = message; return true; };
+  let probes = 0;
+  api.scripting.executeScript = async () => { probes++; return [{ result: true }]; };
+  assert.equal((await manager.saveAutodetect({ enabled: true, preset: 'soft' })).pausedRules, true);
+  assert.equal((await manager.ruleActivation()).rulesPaused, false);
+  const address = tab.url;
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
+  assert.equal((await manager.listAutodetectCache())[address].decision, 'light');
+  tab.status = 'loading';
+  assert.equal((await manager.apply(tab.id, false, { loading: true })).autodetectUrl, address);
+  assert.equal(lastMessage.immediate, true);
+  tab.status = 'complete';
+  assert.equal(probes, 1);
+  await api.storage.local.set({ autodetectCache: { [address]: { decision: 'skip' } } });
+  assert.equal((await manager.apply(tab.id)).enabled, false);
+  await manager.setRulesPaused(false);
+  await manager.save({ url: address, scope: 'section', enabled: true, preset: 'contrast' });
+  assert.equal((await manager.apply(tab.id)).enabled, false);
+  await manager.setAutodetectEnabled(false);
+  assert.equal((await manager.apply(tab.id)).preset, 'contrast');
+  await manager.setRulesPaused(true);
+  assert.equal((await manager.apply(tab.id)).enabled, false);
+  await manager.setAutodetectEnabled(true);
+  await api.storage.local.set({ autodetectCache: { [address]: { decision: 'apply' } } });
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
+  await manager.save({ url: address, scope: 'section', enabled: false, preset: 'contrast' });
+  assert.equal((await manager.apply(tab.id)).enabled, false);
+  await manager.remove((await manager.list())[0].id);
+  tab.url += '?theme=light';
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, tab.url);
+  assert.deepEqual(Object.keys(await manager.listAutodetectCache()), [address, tab.url]);
+  tab.status = 'loading';
+  assert.equal((await manager.apply(tab.id, false, { loading: true })).autodetectUrl, tab.url);
+  assert.equal(lastMessage.immediate, true);
+  tab.status = 'complete';
+  assert.equal(probes, 2);
+  await manager.updateAutodetectCache(tab.url, 'forget');
+  assert.deepEqual(await manager.updateAutodetectCache(address, 'forget'), {});
+  tab.url = address;
+  tab.incognito = true;
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
+  assert.equal(probes, 3);
+  assert.deepEqual(await manager.listAutodetectCache(), {});
+});
+
+test('Renderer startup shares its settings read and respects cache eligibility', async () => {
+  const { api, manager, tab } = integration();
+  const read = api.storage.local.get;
+  let reads = 0;
+  api.storage.local.get = async keys => { reads++; return read(keys); };
+  await api.storage.local.set({
+    autodetect: { enabled: true, preset: 'chromium' },
+    autodetectCache: { [tab.url]: { decision: 'light', detectedAt: Date.now() } }
+  });
+  const configurations = await Promise.all([
+    manager.rendererConfiguration(tab),
+    manager.rendererConfiguration({ ...tab, incognito: true }),
+    manager.rendererConfiguration({ ...tab, url: tab.url + '?mode=dark' })
+  ]);
+  assert.deepEqual(configurations.map(configuration => configuration.cached), ['light', undefined, undefined]);
+  assert.equal(reads, 1);
+
+  await api.storage.local.set({ autodetectCache: {} });
+  manager.invalidateRendererConfiguration();
+  assert.equal((await manager.rendererConfiguration(tab)).cached, undefined);
+  assert.equal(reads, 2);
+});
+
+test('clearing Autodetect cache removes manual choices and discards in-flight cache writes', async () => {
+  const { api, manager, tab } = integration();
+  tab.status = 'complete';
+  api.tabs.sendMessage = async () => true;
+  const settings = { enabled: true, preset: 'soft', emphasizeSeparators: 'low', cacheHours: 24 };
+  await manager.saveAutodetect(settings);
+  await manager.save({ url: 'https://example.org/', enabled: true, preset: 'contrast' });
+  const rules = await manager.list();
+  await api.storage.local.set({ autodetectCache: { 'https://example.net/': { decision: 'skip' } } });
+  await manager.updateAutodetectCache('https://example.edu/', 'light');
+
+  let startProbe;
+  let finishProbe;
+  const started = new Promise(resolve => { startProbe = resolve; });
+  api.scripting.executeScript = () => new Promise(resolve => {
+    finishProbe = resolve;
+    startProbe();
+  });
+  const applying = manager.apply(tab.id);
+  await started;
+  await manager.clearAutodetectCache();
+  finishProbe([{ result: true }]);
+  assert.equal((await applying).preset, 'soft');
+  assert.deepEqual(await manager.listAutodetectCache(), {});
+  assert.deepEqual(await manager.autodetectSettings(), settings);
+  assert.deepEqual(await manager.list(), rules);
+  await api.storage.local.set({ autodetectCache: { 'https://example.net/': { decision: 'light', expiresAt: 1 } } });
+  assert.deepEqual(await manager.autodetectCacheSnapshot(), { cache: {}, canClear: true });
+  await manager.clearAutodetectCache();
+  assert.deepEqual(await manager.autodetectCacheSnapshot(), { cache: {}, canClear: false });
+});
+
+test('Autodetect retention adjusts detections and preserves each manual pause state', async () => {
+  const { api, manager, tab } = integration();
+  const address = tab.url;
+  const now = Date.now();
+  await api.storage.local.set({ autodetectCache: { [address]: { decision: 'light', expiresAt: now - 60 * 60 * 1000 } } });
+  assert.deepEqual(await manager.listAutodetectCache(), {});
+  await manager.saveAutodetect({ enabled: false, cacheHours: 48 });
+  assert.equal((await manager.listAutodetectCache())[address].decision, 'light');
+  assert.equal((await manager.setAutodetectEnabled(true)).pausedRules, true);
+  assert.equal((await manager.setAutodetectEnabled(false)).pausedRules, false);
+  assert.equal((await manager.ruleActivation()).rulesPaused, false);
+  await manager.setRulesPaused(true);
+  await manager.saveAutodetect({ enabled: true, cacheHours: 8760 });
+  await manager.setRulesPaused(false);
+  assert.equal((await manager.saveAutodetect({ enabled: true, cacheHours: 24 })).pausedRules, false);
+  assert.equal((await manager.ruleActivation()).rulesPaused, true);
+  await manager.setAutodetectEnabled(false);
+  assert.equal((await manager.ruleActivation()).rulesPaused, true);
+  assert.deepEqual(await manager.listAutodetectCache(), {});
+});
 
 test('separator emphasis follows the winning rule across custom themes', async () => {
   const { api, manager, tab, calls } = integration();

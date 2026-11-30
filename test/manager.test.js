@@ -11,11 +11,11 @@ test('the full-page manager can change a saved URL and export it without a websi
       onMessage: { addListener: callback => { listener = callback; } },
       onStartup: event, onInstalled: event
     },
-    storage: { local: {
-      get: async key => ({ [key]: data[key] }),
+    storage: { onChanged: event, local: {
+      get: async keys => Object.fromEntries([keys].flat().map(key => [key, data[key]])),
       set: async value => Object.assign(data, value)
     } },
-    tabs: { query: async () => [], onUpdated: event, onRemoved: event },
+    tabs: { query: async () => [], onUpdated: event, onActivated: event, onRemoved: event },
     debugger: { onDetach: event }
   };
   try {

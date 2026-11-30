@@ -55,14 +55,19 @@
         <section class="panel rule-editor" aria-labelledby="editor-title">
           <div class="rule-editor-heading">
             <h2 id="editor-title" data-i18n="ruleEditor">Rule editor</h2>
-            <div class="has-tooltip">
-              <button id="open-rule-defaults" type="button" aria-haspopup="dialog" aria-describedby="open-rule-defaults-help" disabled>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-                  <path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h11m4 0h1M11 3v6M7 9v6m8 0v6"/>
-                </svg>
-                <span><span data-i18n="ruleDefaults">Rule defaults</span><span aria-hidden="true">…</span></span>
+            <div class="rule-editor-actions">
+              <div class="has-tooltip">
+                <button id="open-rule-defaults" type="button" aria-haspopup="dialog" aria-describedby="open-rule-defaults-help" disabled>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                    <path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h11m4 0h1M11 3v6M7 9v6m8 0v6"/>
+                  </svg>
+                  <span><span data-i18n="ruleDefaults">Rule defaults</span><span aria-hidden="true">…</span></span>
+                </button>
+                <span id="open-rule-defaults-help" class="tooltip" role="tooltip" data-i18n="ruleDefaultsHelp">These settings prefill new rules.</span>
+              </div>
+              <button id="open-autodetect" type="button" aria-haspopup="dialog" disabled>
+                <span><span data-i18n="autodetect">Autodetect</span><span aria-hidden="true">…</span></span>
               </button>
-              <span id="open-rule-defaults-help" class="tooltip" role="tooltip" data-i18n="ruleDefaultsHelp">These settings prefill new rules.</span>
             </div>
           </div>
           <fieldset id="scope" class="choice-group rule-field">
@@ -150,26 +155,51 @@
         </section>
       </div>
       <div class="rules-column">
-        <section class="panel" aria-labelledby="rules-title">
-          <h2 id="rules-title" data-i18n="savedRules">Saved websites and sections</h2>
-          <label><span class="rules-control-heading" data-i18n="searchRules">Search rules</span><input id="search" type="text"></label>
-          <div class="list-controls">
-            <fieldset id="sort-rules" class="choice-group">
-              <legend class="rules-control-heading" data-i18n="sortRules">Sort rules</legend>
-              <div class="choices">
-                <label><input type="radio" name="sort-rules" value="alphabetical" checked><span data-i18n="alphabetical">Alphabetical</span></label>
-                <label><input type="radio" name="sort-rules" value="date"><span data-i18n="sortByDate">Date added</span></label>
-              </div>
-            </fieldset>
-            <button id="sort-direction" type="button">
-              <span class="sort-direction-icon" aria-hidden="true"></span>
-              <span class="sort-direction-labels" aria-live="polite">
-                <span class="sort-ascending-label" data-i18n="sortAscending">Ascending</span>
-                <span class="sort-descending-label" data-i18n="sortDescending">Descending</span>
-              </span>
-            </button>
-            <label><input id="group-domains" class="toggle-switch" type="checkbox" role="switch"> <span data-i18n="groupDomains">Group by domain</span></label>
-            <button id="toggle-domain-groups" type="button" aria-controls="rules" hidden></button>
+        <section id="saved-rules-panel" class="panel" aria-labelledby="rules-title">
+          <div class="saved-rules-heading">
+            <h2 id="rules-title" data-i18n="savedRules">Saved websites and sections</h2>
+            <span id="pause-rules-control" class="has-tooltip">
+              <button id="pause-rules" type="button" data-i18n="pauseRules" disabled>Pause all rules</button>
+              <span id="pause-rules-help" class="tooltip" role="tooltip" data-i18n="autodetectPauseHelp" hidden></span>
+            </span>
+          </div>
+          <div id="saved-rules-filters">
+            <label>
+              <span class="rules-control-heading" data-i18n="searchRules">Search rules</span>
+              <input id="search" type="text" data-i18n-placeholder="searchRulesHint" placeholder="Search by domain or path">
+            </label>
+            <div class="list-controls">
+              <fieldset id="sort-rules" class="choice-group">
+                <legend class="rules-control-heading" data-i18n="sortRules">Sort rules</legend>
+                <div class="choices">
+                  <label>
+                    <input type="radio" name="sort-rules" value="alphabetical" checked>
+                    <span>
+                      <svg class="sort-choice-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m3 11 4-8 4 8M5 8h4m-6 6h8l-8 7h8m7-17v16m-3-3 3 3 3-3"/>
+                      </svg>
+                      <span data-i18n="alphabetical">Alphabetical</span>
+                    </span>
+                  </label>
+                  <label>
+                    <input type="radio" name="sort-rules" value="date">
+                    <span>
+                      <span class="sort-choice-icon sort-calendar-icon" aria-hidden="true"></span>
+                      <span data-i18n="sortByDate">Date added</span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+              <button id="sort-direction" type="button">
+                <span class="sort-direction-icon" aria-hidden="true"></span>
+                <span class="sort-direction-labels" aria-live="polite">
+                  <span class="sort-ascending-label" data-i18n="sortAscending">Ascending</span>
+                  <span class="sort-descending-label" data-i18n="sortDescending">Descending</span>
+                </span>
+              </button>
+              <label><input id="group-domains" class="toggle-switch" type="checkbox" role="switch"> <span data-i18n="groupDomains">Group by domain</span></label>
+              <button id="toggle-domain-groups" type="button" aria-controls="rules" hidden></button>
+            </div>
           </div>
           <p id="rule-count" class="note"></p>
           <div id="rules"></div>
@@ -294,6 +324,98 @@
         <button id="cancel-rule-defaults" type="button" data-i18n="cancel">Cancel</button>
         <button type="submit" data-i18n="save">Save settings</button>
       </div>
+    </form>
+  </dialog>
+  <dialog id="autodetect" aria-labelledby="autodetect-title">
+    <div class="settings-dialog-header">
+      <h2 id="autodetect-title" data-i18n="autodetect">Autodetect</h2>
+      <button id="close-autodetect" class="settings-dialog-close" type="button" data-i18n-label="cancel" aria-label="Cancel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="m4.5 4.5 15 15m0-15-15 15"/>
+        </svg>
+      </button>
+    </div>
+    <form id="autodetect-form">
+      <div class="rule-field">
+        <label class="rule-paint-toggle">
+          <input id="autodetect-enabled" type="checkbox" class="toggle-switch" role="switch" aria-describedby="autodetect-help">
+          <span data-i18n="autodetect">Autodetect</span>
+        </label>
+        <p id="autodetect-help" class="note" data-i18n="autodetectHelp">Apply the selected theme to clearly light pages with no rule or a paused rule.</p>
+      </div>
+      <fieldset id="autodetect-preset" class="choice-group rule-field">
+        <legend data-i18n="websitePreset">Website theme</legend>
+        <div class="choices">
+          <label><input type="radio" name="autodetect-preset" value="native" checked><span data-i18n="websitePresetNative">Native</span></label>
+          <label><input type="radio" name="autodetect-preset" value="chromium"><span data-i18n="websitePresetChromium">Simulated Native</span></label>
+          <label><input type="radio" name="autodetect-preset" value="soft"><span data-i18n="websitePresetSoft">Soft dark</span></label>
+          <label><input type="radio" name="autodetect-preset" value="contrast"><span data-i18n="websitePresetContrast">High contrast</span></label>
+        </div>
+      </fieldset>
+      <fieldset id="autodetect-separators" class="choice-group rule-field">
+        <legend data-i18n="chromiumEmphasizeSeparators">Emphasize separators</legend>
+        <div class="choices">
+          <label><input type="radio" name="autodetect-separators" value="off" checked><span data-i18n="chromiumSeparatorsOff">Off</span></label>
+          <label><input type="radio" name="autodetect-separators" value="very-low"><span data-i18n="chromiumSeparatorsVeryLow">Very low</span></label>
+          <label><input type="radio" name="autodetect-separators" value="low"><span data-i18n="chromiumSeparatorsLow">Low</span></label>
+          <label><input type="radio" name="autodetect-separators" value="medium"><span data-i18n="chromiumSeparatorsMedium">Medium</span></label>
+          <label><input type="radio" name="autodetect-separators" value="high"><span data-i18n="chromiumSeparatorsHigh">High</span></label>
+          <label><input type="radio" name="autodetect-separators" value="maximum"><span data-i18n="chromiumSeparatorsMaximum">Maximum</span></label>
+        </div>
+      </fieldset>
+      <div id="autodetect-attenuation" class="rule-field">
+        <label class="rule-paint-toggle">
+          <input id="autodetect-attenuate-intense-backgrounds" type="checkbox" class="toggle-switch" role="switch" aria-describedby="autodetect-attenuation-help" disabled>
+          <span data-i18n="attenuateIntenseBackgrounds">Dim intense backgrounds</span>
+        </label>
+        <p id="autodetect-attenuation-help" class="note" data-i18n="attenuateIntenseBackgroundsHelp">Applies to large areas of vivid color in Simulated Native.</p>
+      </div>
+      <div class="rule-field">
+        <label for="autodetect-cache-hours" data-i18n="autodetectCacheDuration">Cache duration</label>
+        <select id="autodetect-cache-hours">
+          <option value="24" data-i18n="autodetectCache24">24 hours</option>
+          <option value="48" data-i18n="autodetectCache48">48 hours</option>
+          <option value="168" data-i18n="autodetectCache168">1 week</option>
+          <option value="336" data-i18n="autodetectCache336">2 weeks</option>
+          <option value="720" data-i18n="autodetectCache720">1 month</option>
+          <option value="4320" data-i18n="autodetectCache4320">6 months</option>
+          <option value="8760" data-i18n="autodetectCache8760">1 year</option>
+        </select>
+      </div>
+      <p id="autodetect-status" role="status"></p>
+      <div class="import-actions">
+        <button id="cancel-autodetect" type="button" data-i18n="cancel">Cancel</button>
+        <button type="submit" data-i18n="save">Save settings</button>
+      </div>
+    </form>
+    <details id="autodetect-cache" class="rule-field">
+      <summary data-i18n="autodetectCache">Autodetect cache</summary>
+      <p class="note" data-i18n="autodetectCacheHelp">Removing an entry makes Autodetect check the page again on its next visit.</p>
+      <div class="autodetect-cache-controls">
+        <div>
+          <label for="search-autodetect-cache" data-i18n="autodetectCacheSearch">Search cache</label>
+          <input id="search-autodetect-cache" type="search" data-i18n-placeholder="autodetectCacheSearchHint" placeholder="Search by domain or path">
+        </div>
+        <button id="clear-autodetect-cache" type="button" aria-haspopup="dialog" disabled data-i18n="autodetectCacheClear">Clear cache</button>
+      </div>
+      <div id="autodetect-cache-list"></div>
+      <p id="autodetect-cache-status" role="status"></p>
+    </details>
+  </dialog>
+  <dialog id="discard-settings-dialog" aria-labelledby="discard-settings-title" aria-describedby="discard-settings-help">
+    <h2 id="discard-settings-title" data-i18n="discardSettingsTitle">Discard unsaved changes?</h2>
+    <p id="discard-settings-help" data-i18n="discardSettingsHelp">If you close these settings now, your changes will be lost.</p>
+    <form method="dialog" class="import-actions">
+      <button value="keep" autofocus data-i18n="keepEditing">Keep editing</button>
+      <button value="discard" data-i18n="discardSettings">Discard changes</button>
+    </form>
+  </dialog>
+  <dialog id="confirm-clear-autodetect-cache" aria-labelledby="clear-autodetect-cache-title" aria-describedby="clear-autodetect-cache-help">
+    <h2 id="clear-autodetect-cache-title" data-i18n="autodetectCacheClearTitle">Clear the Autodetect cache?</h2>
+    <p id="clear-autodetect-cache-help" data-i18n="autodetectCacheClearHelp">This removes every detection and manual choice from the cache. Autodetect will check these pages again on future visits. Your saved rules are kept.</p>
+    <form class="import-actions" method="dialog">
+      <button value="cancel" autofocus data-i18n="cancel">Cancel</button>
+      <button value="clear" data-i18n="autodetectCacheClear">Clear cache</button>
     </form>
   </dialog>
   <dialog id="import-preview" aria-labelledby="import-title">

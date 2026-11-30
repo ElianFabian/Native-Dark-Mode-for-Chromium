@@ -3,7 +3,9 @@
 <meta charset="utf-8">
 <title>PrimeIT · login canvas reproduction</title>
 <script>
-  document.documentElement.dataset.canvas = new URLSearchParams(location.search).get('canvas') || 'body';
+  const params = new URLSearchParams(location.search);
+  document.documentElement.dataset.canvas = params.get('canvas') || 'body';
+  document.documentElement.dataset.probe = params.get('probe') || '';
 </script>
 <style>
   html { height:100%; }
@@ -30,6 +32,9 @@
   label { display:block; margin:12px 0; }
   button { background:#47a716; color:white; border:0; padding:8px 12px; }
   #accent { width:16px; height:16px; display:inline-block; background:#62e81e; vertical-align:middle; }
+  html[data-probe]:not([data-probe=""]) #panel form { background:#fff; }
+  html[data-probe="strong"] #scrim { opacity:.7; }
+  html[data-probe="covered"] #panel { visibility:hidden; }
 </style>
 <div id="scrim"></div>
 <section id="panel" role="dialog" aria-labelledby="heading">

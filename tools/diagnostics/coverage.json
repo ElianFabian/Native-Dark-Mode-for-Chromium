@@ -1,10 +1,157 @@
 [
   {
+    "id": "autodetect-popup-recheck",
+    "symptom": "Opening the popup leaves a settled light page unthemed after an earlier detection miss",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "The reporter's JitPack popup shows Autodetect enabled with a paused saved rule and no applied-theme indicator. The cause of the reporter's remaining miss is unverified. The local reproduction changes a completed dark document to light after both navigation-time checks, without a navigation or cache entry. Opening the popup then applies the custom theme, darkens the page, and updates the badge and popup indicator. In isolated Brave, public JitPack also remains dark after a reload of the extension."
+  },
+  {
+    "id": "autodetect-centered-code-samples",
+    "symptom": "Centered dark code samples obscure the corroborating light-page votes",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "The JitPack reporter showed the gradle.kts tab selected, an enabled saved rule paused by Autodetect, and the source page still light. At 2025x1032 CSS pixels, dark PRE elements occupy both lower center samples. At 1280x1032 CSS pixels, the same block covers two columns and the older detector declines. With the tab selected, the saved rule paused and an initially empty cache, isolated Windows Brave now records a light decision and changes a sampled page pixel from RGB(248,250,252) to RGB(30,31,33) on activation and reload. Local reductions retain the original hero watermark, relative positions of the samples and light sides. Identical non-code panels are preservation controls."
+  },
+  {
+    "id": "illustrated-link-pale-blend",
+    "symptom": "A pale blended gradient keeps an illustrated link bright on a dark page",
+    "status": "partial",
+    "cases": ["luma-illustrated-card"],
+    "evidence": "On public Luma's Workshop, the link's inner card paints a JPEG followed by a horizontal white gradient over a translucent pale fill with lighten blending on both layers. The light edge stayed around RGB(251,251,251) in Simulated Native after the page canvas darkened. In isolated Windows Brave, all custom themes use the dark gradient in front of the original JPEG, with the strongest shade beneath the text. The reduction keeps original JPEG delivery and the linked nested label structure, with an unveiled linked picture as a preservation control."
+  },
+  {
+    "id": "intrinsic-pale-page-tile",
+    "symptom": "An intrinsic repeating page tile keeps the viewport pale after automatic theming",
+    "status": "partial",
+    "cases": ["luma-canvas-tile"],
+    "evidence": "In isolated Windows Chrome, Luma's Workshop showed auto but continued to paint gutter pixels between RGB(236,236,236) and RGB(245,245,245). The original 36x36 PNG repeats at automatic size over an opaque light body. After repair, public Simulated Native gutter samples were RGB(43,39,45) and RGB(44,40,47). The local fixture uses the original tile and keeps an identical compact swatch as the preservation control."
+  },
+  {
+    "id": "autodetect-short-hero",
+    "symptom": "A tall carousel or dark watermark hero blocks detection on a short viewport",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "At 1280x450 in Windows Chromium, the Lynx View carousel starts at 128px and ends at 578px immediately above its light main section. JitPack paints an SVG watermark over a dark gradient through 342px. At 1280x360 the two lower probes still hit the hero and the dark-ink reading heading is below the viewport. With the authored backing confirmed through the heading's ancestors, public JitPack applied Simulated Native and reported auto on uncached navigation, reload and Back at that size. Local controls preserve the source geometry, original watermark and dark-region control."
+  },
+  {
+    "id": "layered-course-artwork",
+    "symptom": "Course text and icons turn light over a pale veil and external illustration",
+    "status": "partial",
+    "cases": ["layered-content-contrast"],
+    "evidence": "Public deeplizard has a transparent section with an external SVG and aligned white linear-gradient stops at alpha 0.90 and 0.99. All custom themes in isolated Windows Chrome recolored those stops and kept their alpha and URL on the public page. The reduction preserves the original SVG and CSS geometry with synthetic labels and a local Material Icons stand-in. A low-alpha veil is the preservation control. Screenshot-backed tests cover Off and Maximum in each custom theme."
+  },
+  {
+    "id": "layered-selected-tab",
+    "symptom": "Selected tab text loses contrast against an independent pale generated inset",
+    "status": "partial",
+    "cases": ["layered-content-contrast"],
+    "evidence": "Public Zoom has a pale selected tab surface, an identical opaque inset in ::after, and a separate blue/white conic gradient in ::before. Isolated Windows Chrome measured the adapted inset and readable nested label in all custom themes. The reduction checks the original layer relationships through a selection and focus change."
+  },
+  {
+    "id": "autodetect-landing-media-and-tiles",
+    "symptom": "Video, a tall carousel or pale repeating canvas art blocks light detection",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "Observed a tinted relative video hero on Global Incubator, a near-viewport-height CSS image followed by an opaque light main on Lynx View, and a 36px repeating PNG over the light body on Luma's Workshop. Reduced Autodetect variants retain their layout and layer types and include dark controls. The Luma tile is original. The hero artwork and text are synthetic."
+  },
+  {
+    "id": "autodetect-gradients-and-centered-content",
+    "symptom": "A pale gradient or narrow light content leaves insufficient initial Autodetect votes",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "Live source probes classified Publer, Aula Formacion Superior, Uwe Sieber, JitPack, VRCFinder and Mi Aula Online as light after the changes. Reproductions cover pale and mixed gradients, legacy neutral canvas, a localized code sample and a light or dark password form over artwork. Reduced login artwork and copy are synthetic."
+  },
+  {
+    "id": "autodetect-late-content",
+    "symptom": "Early storefront placeholders temporarily obscure the light page",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "The public Globular Cluster storefront can initially expose just a dark footer and a blank light canvas, then mount the light catalogue. A fresh Windows Chrome profile applied Simulated Native and displayed auto after the bounded recheck. The local delayed variant models the timing, with synthetic paint and separate dark controls."
+  },
+  {
+    "id": "autodetect-inline-carousel",
+    "symptom": "A full-width inline slide hides the light reading section below the first screen",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "Escuela de Formacion Profesional uses a relative inline IMG spanning almost 80 percent of the viewport height. A row of colored tiles and an almost empty section separate it from a light reading surface nested in the third following section. A fresh Windows Chrome profile applied Simulated Native and displayed auto. The reduction models this geometry with synthetic imagery and a dark reading-surface control."
+  },
+  {
+    "id": "autodetect-reading-area-under-consent",
+    "symptom": "A consent scrim hides a broad light reading area inside darker gutters",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "Public Muchos Portables exposes a fixed empty scrim of opacity 0.6 and a nested centered dialog over a broad reading column with a dark blue body. At 1280x720 a dark promotional row and localized dark content reduced the original vote. At 1024x640 there was also a dark interruption near the lower sampling rows. Uncached live navigation with the repaired detector applied Simulated Native and reported auto at 1024x640, 1280x450, 1280x720 and 2536x1200. The reduction retains the paint and geometry relationships with synthetic content, plus a light no-dialog variant and a dark reading area with the light consent panel."
+  },
+  {
+    "id": "autodetect-translucent-login-overlay",
+    "symptom": "A full-page translucent overlay hides the bright login canvas from Autodetect",
+    "status": "partial",
+    "cases": ["primeit-intranet-canvas"],
+    "evidence": "The public PrimeIT sign-in has a transparent root, an RGB(98,232,30) propagating body canvas, an empty absolutely positioned viewport-size textured overlay at opacity 0.3 and a light opaque surface inside the centered login form. At three desktop sizes the original probe returned one light and eight uncertain samples. The repaired workflow in isolated Windows Chrome displayed auto and applied RGB(42,70,28), matching a saved Simulated Native rule with dimming on. The local detector variant keeps the authored colors and texture delivery and models the opaque form surface. Stronger and fully covering overlays and a separate dark root are negative controls."
+  },
+  {
+    "id": "autodetect-positioned-image-hero",
+    "symptom": "A positioned hero image and promotional bands hide the light page from Autodetect",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "Public Alsa measurements at 1920x1000 found a positioned IMG covering six initial points, an authored RGB(249,247,245) page surface below it, a cyan promotional band and a dark card row. At 1536x864 the proportions changed and the original classifier still declined. The repaired probe classifies the public page as light at both sizes and at 1280x720. At 1920x1000 in Windows Chrome the full workflow applied Simulated Native and displayed auto. The local reduction keeps the external IMG delivery, absolute positioning, wide hero and intervening authored colors. Hero imagery and copy are synthetic. The authored dark lower-content variant is the preservation control."
+  },
+  {
+    "id": "amazon-signin-sprite-wordmark",
+    "symptom": "Dark wordmark lettering disappears while its colored sprite accent remains visible",
+    "status": "partial",
+    "cases": ["amazon-signin-wordmark"],
+    "evidence": "The public Amazon Spain sign-in variant supplied the original 512x256 PNG and 103x31 displayed crop at -2px -168px. Page-origin CORS allowed the PNG read. The local reduction combines that verified sprite with the accessible link from the report. Its screenshot pixels confirm lifted neutral lettering and preserved orange ink across custom themes. The isolated live variant lacked the supplied accessible label and keeps its source crop."
+  },
+  {
+    "id": "amazon-haul-repeating-gutters",
+    "symptom": "A pale repeating page pattern keeps the viewport gutters bright",
+    "status": "partial",
+    "cases": ["amazon-haul-backdrop"],
+    "evidence": "Public Amazon Haul at 2400x1050 uses the original 210x210 PNG with repeat and 210px auto on a transparent full-width wrapper. Isolated Windows Chrome confirmed multiply blending on the public Simulated Native layout. The local reduction uses the original tile and checks dark retained pattern pixels, unchanged promotion colors, a compact-pattern control and source restoration in all custom themes."
+  },
+  {
+    "id": "autodetect-image-hero-deep-content",
+    "symptom": "An image-backed hero and deep content obscure the light storefront canvas",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "At 1920x1000 the public Amazon Spain node 5061838031 layout returned eight uncertain votes and one light vote: the wide leading CSS image covered the first two rows, and nested transparent product content obscured the body in the third. The local reduction matches the hero placement, external CSS-image delivery, explicit light canvas and stack depth with synthetic content and a dark-content control. After the repair a fresh Windows Chrome profile applied Simulated Native and reported auto on each of the four supplied Books, category, gift-card and video-game URLs. The other three already classified as light in this profile."
+  },
+  {
+    "id": "wrapped-article-card-separation",
+    "symptom": "An elevated article card blends into the page when an inner wrapper owns its paint",
+    "status": "partial",
+    "cases": ["wrapped-article-card"],
+    "evidence": "The public Google Support thread has a transparent article and component hosts. A zero-padding inner wrapper paints white, rounds its corners to 8px and supplies two soft shadows. The enclosing article canvas is also white. Simulated Native originally rendered both fills at RGB(18,18,18). In isolated Windows Chrome at 1440 by 1000, the repaired wrapper renders at RGB(39,39,39) over RGB(18,18,18), with the same 818 by 1022 layout box at Off and Maximum. Soft dark and High contrast also retain the layout box and distinct fills. The local reduction keeps the authored paint facts and separates content padding from the paint owner. It uses synthetic copy, a synthetic icon and a matching shadowless control. Local checks cover fill pixels, stronger edge pixels and resampling."
+  },
+  {
+    "id": "android-dark-picture-and-menu-ink",
+    "symptom": "A header wordmark and a generated menu arrow lose contrast when the header darkens",
+    "status": "partial",
+    "cases": ["android-header-contrast"],
+    "evidence": "The public Android Developers header includes an authored preference-based dark PNG and a Material Icons ligature in an empty labeled menu button. Isolated Chromium with light preference reproduced the light PNG choice and separately authored RGB(95,99,104) pseudo ink. After repair, all custom themes select the supplied dark wordmark at 137 by 32 and measured expanded menu ink at 5.94:1 or higher on the public header. The local fixture checks original resources, rendered wordmark pixels, focus, hover, article-image and disabled-icon controls at Off and Maximum."
+  },
+  {
+    "id": "autodetect-dark-leading-region",
+    "symptom": "A dark promotion or full-width hero blocks automatic theming of a light page",
+    "status": "partial",
+    "cases": ["autodetect-surfaces", "fixed-artwork-hero"],
+    "evidence": "Isolated Chromium reproduced failures when navigating with Autodetect already on at 2560x1280 and 1536x768. AliExpress's dark promotion can span two sample rows, and a partial iframe scrim can leave only one useful initial point. VRChat's dark hero can push the next light section behind a fixed bottom overlay. After the repair, uncached navigation at both sizes applied Simulated Native and reported the AUTO badge on both public pages. The local fixture retains these paint and geometry relationships, alongside light-footer negative controls. The earlier Apiiro and Google Docs coverage remains limited to the local artwork and public view-only documents respectively."
+  },
+  {
+    "id": "autodetect-cached-startup-paint",
+    "symptom": "A cached Autodetect reload starts with a light viewport",
+    "status": "partial",
+    "cases": ["autodetect-surfaces"],
+    "evidence": "The isolated Chrome Autodetect suite serves a synthetic white viewport with a held image response. It samples body paint on animation frames around first contentful paint during a cache-hit reload on a local URL with the query structure reported for Google Support. A saved exclusion retains source paint on the same cached address while Autodetect is active. On the public anonymous Google Support URL, the first sampled viewport was already dark before first contentful paint with cached Simulated Native, and a saved Simulated Native rule was also dark by first contentful paint. These are startup style samples from an isolated Windows Chrome session."
+  },
+  {
     "id": "sticky-navigation-surface-separation",
     "symptom": "A translucent sticky site header merges with the dark page canvas",
     "status": "partial",
     "cases": ["tintype-sticky-header"],
-    "evidence": "Reporter samples show RGB(26,26,26) over RGB(18,18,18) in Native and RGB(18,18,18) on both surfaces in Simulated Native. Isolated Brave measured the candidate header at RGB(26,26,26) before and after scrolling public Tintype. The local fixture also checks a section-scoped sticky navigation with the original dark conversion."
+    "evidence": "Reporter samples show RGB(26,26,26) over RGB(18,18,18) in Native and RGB(18,18,18) on both surfaces in Simulated Native. Isolated Brave measured the candidate header at RGB(26,26,26) before and after scrolling public Tintype. The local fixture checks header/canvas separation, the section-scoped control, and translucency after scrolling across all custom themes at Off and Maximum. Live palette verification remains pending."
   },
   {
     "id": "tintype-sticky-header-near-white-oklab",
@@ -25,7 +172,7 @@
     "symptom": "A filled menu toggle uses the contrast of the surface behind it",
     "status": "partial",
     "cases": ["primeit-menu-area"],
-    "evidence": "The public 90 by 44 toggle has an opaque #54e50d fill and dark neutral bars, while the full hero is adapted to #274519. The local fixture pairs this button with transparent toggle geometry and measures each glyph against its own effective backing."
+    "evidence": "The public 90 by 44 toggle has an opaque #54e50d fill and dark neutral bars, while the full hero is adapted to #274519. The local fixture pairs it with a synthetic transparent button. It asserts a minimum 4.5:1 for both controls against their respective surfaces in Soft dark and High contrast. Live palette verification remains pending."
   },
   {
     "id": "google-account-panel-mixed-surfaces",
@@ -63,18 +210,25 @@
     "evidence": "Live PrimeIT job hero is a first-content header with a solid #54e50d fill and a 1485 by 810 CSS pixel box in a 1500 by 900 viewport. Isolated Brave confirms #274519 with light heading and metadata ink in Simulated Native. The local case retains the semantic header and 90vh sizing with reduced contents."
   },
   {
+    "id": "palette-broad-accent-section-separation",
+    "symptom": "A saturated job hero blends into the details section in Soft dark and High contrast",
+    "status": "partial",
+    "cases": ["primeit-menu-area"],
+    "evidence": "The live opaque #54e50d main-content header covers 1485×810 CSS px next to a white details section at a 1500×900 viewport. Isolated Chromium measured section-to-section contrast of 1.52:1 in Soft dark and 1.64:1 in High contrast. The local fixture checks screenshot pixels, ink contrast, the compact accent and a narrow menu at both separator levels."
+  },
+  {
     "id": "small-neutral-webp-button-icon",
     "symptom": "A dark compact WebP icon stays dark on a converted rounded action tile",
     "status": "partial",
     "cases": ["widget-icon-contrast"],
-    "evidence": "Original 64 by 68 Voicechanger Female WebP retains its rounded wrapper and 20px rendering. Near-opaque pixels are almost neutral but have an observed 19 through 41 channel range. Isolated Brave verified the filter on the public page. A colored WebP in the same tile geometry is a synthetic preservation control."
+    "evidence": "Original 64 by 68 Voicechanger Female WebP retains its rounded wrapper, translucent OKLab gradient and 20px rendering. Near-opaque pixels have an observed 19 through 41 channel range. Isolated Brave verified the live filter in Simulated Native. Local pixel checks cover all custom themes at Off and Maximum, with synthetic colored WebP and gradient controls."
   },
   {
     "id": "pointer-card-hover-and-svg",
     "symptom": "A pointer card header flashes light on hover and its metadata icons and chevron have low contrast",
     "status": "partial",
     "cases": ["primeit-job-card"],
-    "evidence": "PrimeIT desktop supplies a transparent header with a #fdfdfd hover fill over a white article, inherited #3c453c same-origin SVG symbol ink, and a #54e50d hovered chevron. The local fixture retains those paints, sprite and interaction structure, with a noninteractive control. Isolated Brave on the live page measured #212121 on hover, #c3cec3 on both symbol fills and the resting chevron, and the original #54e50d on the hovered chevron."
+    "evidence": "PrimeIT desktop supplies a transparent header with a #fdfdfd hover fill over a white article, inherited #3c453c same-origin SVG symbol ink, and a #54e50d hovered chevron. The local fixture retains those paints, sprite and interaction structure and checks all custom themes at Off and Maximum with a noninteractive icon control. Isolated Brave on the live page measured #212121 on hover in Simulated Native."
   },
   {
     "id": "clipped-sidebar-mark",
@@ -109,14 +263,14 @@
     "symptom": "A nested SVG stroke and its action label diverge on a bright control",
     "status": "partial",
     "cases": ["widget-icon-contrast"],
-    "evidence": "Isolated Brave on the public Anaconda homepage verifies matched rgb(12,12,12) SVG strokes and label in Simulated Native Off over the authored rgb(8,202,74) button. Local tests retain nested wrappers, currentColor, icon geometry and the vivid backing, with synthetic hover, focus, and independently colored controls."
+    "evidence": "Isolated Brave on the public Anaconda homepage verifies matched rgb(12,12,12) SVG strokes and label in Simulated Native Off over the authored rgb(8,202,74) button. Local tests check matching rendered ink in all custom themes at Off and Maximum, retaining nested wrappers, currentColor, icon geometry and the vivid backing, with synthetic hover, focus and an independently colored control."
   },
   {
     "id": "filled-link-generated-font-glyph",
     "symptom": "An inherited action font glyph flips polarity relative to its label",
     "status": "partial",
     "cases": ["widget-icon-contrast"],
-    "evidence": "Public VRChat Jump in icon is a private-use font character in ::before with authored white ink matching its label. The candidate preserves both white inks on rgb(32,128,146). Local checks use the original font at rest, hover and focus and preserve a link without the generated glyph."
+    "evidence": "Public VRChat Jump in icon is a private-use font character in ::before with authored white ink matching its label. Simulated Native preserves both white inks on rgb(32,128,146). Local checks use the original font at rest, hover and focus across all custom themes at Off and Maximum."
   },
   {
     "id": "widget-icon-and-unreadable-navigation",
@@ -130,14 +284,14 @@
     "symptom": "Translucent OKLab surfaces stay light after the canvas darkens",
     "status": "partial",
     "cases": ["voicechooser-oklab"],
-    "evidence": "Wide public Voicechanger capture reproduces white OKLab header and panel with themed white foreground. The candidate projects RGB(18,18,18) with the source alpha of .8/.5/.7/.9 for the affected fills. Local Off/Maximum case checks composited pixels, retained blur, row selection and preservation."
+    "evidence": "Wide public Voicechanger capture reproduces white OKLab header and panel with themed white foreground. Simulated Native projects RGB(18,18,18) with the source alpha of .8/.5/.7/.9 for the affected fills. The local fixture checks composited pixels, blur, alpha and row selection across all custom themes at Off and Maximum. Live palette verification remains pending."
   },
   {
     "id": "fixed-rail-picture-backed-icons",
     "symptom": "Fixed icon-only controls inherit light ink over bright hero art",
     "status": "partial",
     "cases": ["fixed-artwork-hero"],
-    "evidence": "Regular public browser confirms the Apiiro artwork sits in an empty fixed layer beneath independently stacked content. Reduced fixture retains the exact PNG, gradient and source inline SVG path and measures the displayed rail contrast. Full-site themed contrast is pending."
+    "evidence": "Regular public browser confirms the Apiiro artwork sits in an empty fixed layer beneath independently stacked content. Reduced fixture retains the exact PNG, gradient and source inline SVG path, and asserts at least 4.5:1 rail contrast and preservation of independent artwork across all custom themes at Off and Maximum. Full-site themed contrast remains pending."
   },
   {
     "id": "compact-external-glyphs",
