@@ -1,4 +1,6 @@
 {
+  "autodetectCacheSessionView": "임시 보기",
+  "autodetectCacheSessionDetail": "임시 상세 보기",
   "autodetectPauseHelp": "저장된 일시 중지 설정을 변경하려면 Autodetect를 끄세요.",
   "pauseRules": "모든 규칙 일시 중지",
   "resumeRules": "규칙 다시 시작",

@@ -1,5 +1,19 @@
 [
   {
+    "id": "autodetect-fragment-view-transition",
+    "symptom": "Returning to a known fragment view briefly exposes its light paint",
+    "status": "partial",
+    "cases": ["autodetect-fragment-views"],
+    "evidence": "The reporter saw light paint between Gmail inbox and message details. The fixture isolates same-document fragment transitions with synthetic views. It checks warm frame samples, a second detail identifier, the auto badge and an authored dark control. Unit tests check per-tab and incognito isolation, expiration, clearing and omission of detail identifiers. Authenticated Gmail timing remains unverified."
+  },
+  {
+    "id": "autodetect-translucent-reading-panel",
+    "symptom": "A translucent reading panel over a dark canvas looks light but Autodetect declines it",
+    "status": "partial",
+    "cases": ["translucent-reading-panel"],
+    "evidence": "The Gmail reporter supplied all-uncertain detector votes, an opaque RGB(68,68,68) body, artwork below a broad 80% white panel and 9% black rows over it, with dark text in the main content. The local fixture keeps the layer order, dimensions and paint values with synthetic copy and replacement artwork. The Autodetect suite asserts an uncached light-theme activation and its auto badge and rejects dark, weak, heavily tinted and narrow variants. Authenticated Gmail remains unverified by the isolated browser."
+  },
+  {
     "id": "recovery-form-card-separation",
     "symptom": "An elevated recovery form blends into its page background",
     "status": "partial",
@@ -165,7 +179,7 @@
     "symptom": "A cached Autodetect reload starts with a light viewport",
     "status": "partial",
     "cases": ["autodetect-surfaces"],
-    "evidence": "The isolated Chrome Autodetect suite serves a synthetic white viewport with a held image response. It samples body paint on animation frames around first contentful paint during a cache-hit reload on a local URL with the query structure reported for Google Support. The same cached address starts dark with Autodetect on even with a saved exclusion, then starts with source paint after Autodetect is turned off. On the public anonymous Google Support URL, the first sampled viewport was already dark before first contentful paint with cached Simulated Native, and a saved Simulated Native rule was also dark by first contentful paint. These are startup style samples from isolated Windows Chromium sessions."
+    "evidence": "The isolated Chrome Autodetect suite serves a synthetic white viewport with a held image response. It samples body paint on animation frames around first contentful paint during a cache-hit reload on a local URL with the query structure reported for Google Support. A local reload with an empty trailing fragment reuses the same cache entry and begins dark, covering the course report. The same cached address starts dark with Autodetect on even with a saved exclusion, then starts with source paint after Autodetect is turned off. On the public anonymous Google Support URL, the first sampled viewport was already dark before first contentful paint with cached Simulated Native, and a saved Simulated Native rule was also dark by first contentful paint. These are startup style samples from isolated Windows Chromium sessions."
   },
   {
     "id": "sticky-navigation-surface-separation",

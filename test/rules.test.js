@@ -152,8 +152,9 @@ function integration() {
   const calls = [];
   const tab = { id: 7, url: 'https://example.com/articles/one' };
   const store = data => ({
-    get: async keys => Object.fromEntries([keys].flat().map(key => [key, data[key]])),
-    set: async value => Object.assign(data, value)
+    get: async keys => keys === null ? { ...data } : Object.fromEntries([keys].flat().map(key => [key, data[key]])),
+    set: async value => Object.assign(data, value),
+    remove: async keys => { for (const key of [keys].flat()) delete data[key]; }
   });
   const api = {
     storage: { local: store(local), session: store(session) },
@@ -225,6 +226,84 @@ test('Autodetect reuses exact URL decisions and overlays all saved rules', async
   assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
   assert.equal(probes, 3);
   assert.deepEqual(await manager.listAutodetectCache(), {});
+});
+
+test('Autodetect shares the persistent entry with an empty fragment and keeps other addresses distinct', async () => {
+  const { api, manager, tab } = integration();
+  const address = tab.url + '?variant=course';
+  tab.url = address + '#';
+  tab.status = 'complete';
+  let probes = 0;
+  api.scripting.executeScript = async ({ args }) => {
+    probes++;
+    assert.deepEqual(args, [address + '#']);
+    return [{ result: true }];
+  };
+  api.tabs.sendMessage = async () => true;
+  await manager.saveAutodetect({ enabled: true, preset: 'chromium' });
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
+  assert.deepEqual(Object.keys(await manager.listAutodetectCache()), [address]);
+  assert.equal((await manager.rendererConfiguration(tab)).cached, 'light');
+  tab.url = address;
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, address);
+  assert.equal(probes, 1);
+  assert.equal((await manager.rendererConfiguration({ ...tab, url: address + '#settings' })).cached, undefined);
+  assert.equal((await manager.rendererConfiguration({ ...tab, url: address.replace('course', 'other') })).cached, undefined);
+  assert.deepEqual((await manager.forgetAutodetectCacheEntry(address + '#')).cache, {});
+});
+
+test('Autodetect remembers fragment view kinds per tab without storing item identifiers', async () => {
+  const { api, manager, tab } = integration();
+  const base = tab.url;
+  const detail = base + '#inbox/:item';
+  tab.status = 'complete';
+  const messages = [];
+  api.tabs.sendMessage = async (_id, message) => { messages.push(message); return true; };
+  let probes = 0;
+  api.scripting.executeScript = async ({ args }) => {
+    probes++;
+    return [{ result: !args[0].endsWith('#settings') }];
+  };
+  await manager.saveAutodetect({ enabled: true, preset: 'chromium' });
+  tab.url = base + '#inbox';
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, tab.url);
+  tab.url = base + '#inbox/ABcdefghijklmnop1';
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, detail);
+  messages.length = 0;
+  tab.url = base + '#inbox';
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, tab.url);
+  tab.url = base + '#inbox/OtherMessageId987';
+  assert.equal((await manager.apply(tab.id)).autodetectUrl, detail);
+  assert.equal(probes, 2);
+  assert.ok(messages.length > 0 && messages.every(message => message.preset === 'chromium' && message.immediate));
+  assert.equal((await manager.rendererConfiguration(tab)).cached, 'light');
+  assert.equal((await manager.rendererConfiguration({ ...tab, id: 8 })).cached, undefined);
+  assert.equal((await manager.rendererConfiguration({ ...tab, incognito: true })).cached, undefined);
+  assert.doesNotMatch(JSON.stringify(await api.storage.session.get(null)), /ABcdefghijklmnop1|OtherMessageId987/);
+  const inbox = base + '#inbox';
+  const snapshot = await manager.autodetectCacheSnapshot();
+  assert.deepEqual(Object.keys(snapshot.cache).sort(), [inbox, detail]);
+  assert.equal(snapshot.cache[inbox].temporary, true);
+  assert.equal(snapshot.cache[detail].temporary, true);
+  assert.deepEqual(await manager.listAutodetectCache(), {});
+  tab.url = base + '#settings';
+  assert.equal((await manager.apply(tab.id)).enabled, false);
+  assert.equal(probes, 3);
+  const detailTab = { ...tab, url: base + '#inbox/OtherMessageId987' };
+  await api.storage.session.set({ 'autodetectViews:7': { [detail]: Date.now() - 36 * 60 * 60 * 1000 } });
+  assert.equal(await manager.cachedAutodetectDecision(detailTab, await manager.autodetectSettings()), undefined);
+  await manager.saveAutodetect({ enabled: true, preset: 'chromium', cacheHours: 48 });
+  manager.invalidateRendererConfiguration();
+  assert.equal(await manager.cachedAutodetectDecision(detailTab, await manager.autodetectSettings()), 'light');
+  assert.equal((await manager.rendererConfiguration(detailTab)).cached, 'light');
+  await api.storage.session.set({ 'autodetectViews:8': { [inbox]: Date.now(), [detail]: Date.now() } });
+  assert.deepEqual(Object.keys((await manager.autodetectCacheSnapshot()).cache).sort(), [inbox, detail]);
+  assert.deepEqual(Object.keys((await manager.forgetAutodetectCacheEntry(detail)).cache), [inbox]);
+  assert.equal(await manager.cachedAutodetectDecision(detailTab, await manager.autodetectSettings()), undefined);
+  assert.equal(await manager.cachedAutodetectDecision({ ...detailTab, id: 8 }, await manager.autodetectSettings()), undefined);
+  await manager.clearAutodetectCache();
+  assert.deepEqual(await manager.autodetectCacheSnapshot(), { cache: {}, canClear: false });
+  assert.equal((await api.storage.session.get('autodetectViews:7'))['autodetectViews:7'], undefined);
 });
 
 test('Autodetect probes uncached light pages covered by a regional exclusion', async () => {

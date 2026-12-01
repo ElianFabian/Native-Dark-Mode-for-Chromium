@@ -153,8 +153,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       return { cache: {} };
     }
     if (fromManager && message.type === 'delete-autodetect-cache-entry') {
-      const cache = await manager.updateAutodetectCache(message.address, 'forget');
-      return { cache };
+      return manager.forgetAutodetectCacheEntry(message.address);
     }
     if (message.type === 'export') {
       const configuration = await manager.enqueueMutation(() => manager.configuration());
@@ -264,5 +263,5 @@ chrome.debugger.onDetach.addListener((source, reason) => {
 });
 chrome.tabs.onRemoved.addListener(tabId => {
   cancelLightRecheck(tabId);
-  void controller.enqueue(tabId, () => chrome.storage.session.remove(`tab:${tabId}`)).catch(report);
+  void controller.enqueue(tabId, () => chrome.storage.session.remove([`tab:${tabId}`, `autodetectViews:${tabId}`])).catch(report);
 });

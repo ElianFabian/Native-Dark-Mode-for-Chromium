@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-fixture-ready="yes">
+<head>
+<meta charset="utf-8">
+<title>Translucent reading panel</title>
+<style>
+  body { margin: 0; height: 100vh; background: #444; color: #202124; font: 16px system-ui, sans-serif; }
+  .picture { position: fixed; inset: 0; background: center / cover no-repeat url(autodetect-image-hero.svg); pointer-events: auto; }
+  .sidebar { position: relative; width: 256px; padding: 20px; box-sizing: border-box; color: white; }
+  .panel { position: absolute; inset: 64px 56px 16px 256px; overflow: auto; border-radius: 16px;
+    background: rgb(255 255 255 / 80%); }
+  main { margin-right: 16px; }
+  .row { box-sizing: border-box; height: 40px; padding: 8px 20px; background: rgb(0 0 0 / 9%); }
+  [data-paint="dark"] .panel { background: rgb(18 18 18 / 80%); color: white; }
+  [data-paint="weak"] .panel { background: rgb(255 255 255 / 45%); }
+  [data-paint="heavy"] .row { background: rgb(0 0 0 / 38%); color: white; }
+  [data-paint="small"] .panel { right: auto; width: 30vw; }
+</style>
+</head>
+<body>
+<div class="picture" aria-hidden="true"></div>
+<aside class="sidebar">Folders</aside>
+<div class="panel" data-audit-id="reading-panel">
+  <main aria-label="Example list"></main>
+</div>
+<script>
+  const paint = new URLSearchParams(location.search).get('paint');
+  if (paint) document.body.dataset.paint = paint;
+  const main = document.querySelector('main');
+  for (let index = 1; index <= 54; index++) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.textContent = 'Example entry ' + index;
+    main.append(row);
+  }
+</script>
+</body>
+</html>

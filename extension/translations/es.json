@@ -1,4 +1,6 @@
 {
+  "autodetectCacheSessionView": "Vista temporal",
+  "autodetectCacheSessionDetail": "Detalle temporal",
   "autodetectPauseHelp": "Desactiva Autodetect para cambiar el estado de pausa guardado.",
   "pauseRules": "Pausar todas las reglas",
   "resumeRules": "Reanudar reglas",

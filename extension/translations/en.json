@@ -1,4 +1,6 @@
 {
+  "autodetectCacheSessionView": "Temporary view",
+  "autodetectCacheSessionDetail": "Temporary detail view",
   "autodetectPauseHelp": "Turn off Autodetect to change the saved pause setting.",
   "pauseRules": "Pause all rules",
   "resumeRules": "Resume rules",

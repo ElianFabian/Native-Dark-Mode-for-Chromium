@@ -1,6 +1,9 @@
-export function websitePresetOptions({ preset, emphasizeSeparators, attenuateIntenseBackgrounds }) {
+import { autodetectViewIdentity } from './autodetect-view.js';
+
+export function websitePresetOptions({ preset, emphasizeSeparators, attenuateIntenseBackgrounds, watchFragmentViews }) {
   return { preset, ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
-    ...(preset === 'chromium' && attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}) };
+    ...(preset === 'chromium' && attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
+    ...(preset && watchFragmentViews ? { watchFragmentViews: true } : {}) };
 }
 
 export class DarkModeController {
@@ -35,7 +38,7 @@ export class DarkModeController {
       const state = await this.read(tabId);
       if (!state.enabled || !state.autodetectUrl || state.suspended) return;
       const tab = await this.api.tabs.get(tabId);
-      if (tab.status === 'complete' && !tab.pendingUrl && tab.url === state.autodetectUrl) {
+      if (tab.status === 'complete' && !tab.pendingUrl && autodetectViewIdentity(tab.url) === state.autodetectUrl) {
         await this.restoreAutomaticBadge(tabId, state);
       }
     });
@@ -78,7 +81,7 @@ export class DarkModeController {
       }
       const next = state.preset === preset && state.emphasizeSeparators === settings.emphasizeSeparators &&
         state.iconCdnOrigin === iconCdnOrigin && state.attenuateIntenseBackgrounds === settings.attenuateIntenseBackgrounds &&
-        state.autodetectUrl === settings.autodetectUrl
+        state.autodetectUrl === settings.autodetectUrl && state.watchFragmentViews === settings.watchFragmentViews
         ? state : { enabled: true, ...settings };
       if (settings.autodetectUrl) {
         await this.sendPreset(tabId, settings, rule.immediate);

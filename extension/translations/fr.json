@@ -1,4 +1,6 @@
 {
+  "autodetectCacheSessionView": "Vue temporaire",
+  "autodetectCacheSessionDetail": "Vue de détail temporaire",
   "autodetectPauseHelp": "Désactivez Autodetect pour modifier le réglage de suspension enregistré.",
   "pauseRules": "Suspendre toutes les règles",
   "resumeRules": "Réactiver les règles",

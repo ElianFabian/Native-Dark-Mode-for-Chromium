@@ -6,7 +6,7 @@
 
 Usa el modo oscuro integrado en Chromium en las webs y secciones que elijas. Guarda una regla una vez y la extensión la aplicará cuando vuelvas.
 
-La **versión 0.15.1** pausa todas las reglas guardadas mientras Autodetect está activo, mejora la detección cuando se reanuda la carga de una pestaña y recupera la separación entre las tarjetas de formulario elevadas y su fondo. [Notas de la versión en inglés](docs/RELEASE-0.15.1.md)
+La **versión 0.15.2** mejora Autodetect en bandejas translúcidas, reduce los destellos al alternar entre vistas conocidas y reutiliza las detecciones en caché para las URL terminadas en un fragmento vacío. [Notas de la versión en inglés](docs/RELEASE-0.15.2.md)
 
 Este proyecto se desarrolló con la ayuda de IA mediante OpenAI Codex.
 
@@ -75,7 +75,7 @@ Cuando Autodetect aplica un tema, el icono muestra `auto` y el popup indica el t
 
 Mientras Autodetect está activo, se pausan temporalmente todas las reglas guardadas, incluidas las exclusiones, y el botón de pausa manual queda desactivado. Al desactivar Autodetect, las reglas vuelven a regirse por el estado anterior de pausa o reanudación manual.
 
-En **Gestionar reglas → Autodetect** puedes elegir una **Duración de la caché** de 24 horas a un año. El valor predeterminado es 24 horas. Las páginas claras en caché pueden empezar a oscurecerse durante la carga. Busca por dominio o ruta y usa **Eliminar** para volver a evaluar una dirección en la próxima visita. **Limpiar caché** pide confirmación para borrar todas las entradas, incluidas las decisiones manuales guardadas por versiones anteriores. Los parámetros forman parte de la dirección que se guarda en la caché local. Las pestañas de incógnito y las direcciones con fragmentos se evalúan sin usar la caché. Las copias de seguridad omiten la caché.
+En **Gestionar reglas → Autodetect** puedes elegir una **Duración de la caché** de 24 horas a un año. El valor predeterminado es 24 horas. Las páginas claras en caché pueden empezar a oscurecerse durante la carga. Busca por dominio o ruta y usa **Eliminar** para volver a evaluar una dirección en la próxima visita. **Limpiar caché** pide confirmación para borrar todas las entradas, incluidas las decisiones manuales guardadas por versiones anteriores. Los parámetros forman parte de la dirección que se guarda en la caché local. Las vistas con fragmentos compatibles, como una lista y el detalle de sus elementos, recuerdan por separado la detección en la misma pestaña durante el tiempo de caché seleccionado. El buscador muestra estas vistas temporales por separado y omite los identificadores de los elementos. Las pestañas de incógnito prescinden de ambas cachés y las copias de seguridad las omiten.
 
 Al cerrar **Autodetect** o **Valores predeterminados de las reglas** con cambios pendientes, aparece una confirmación para descartarlos.
 

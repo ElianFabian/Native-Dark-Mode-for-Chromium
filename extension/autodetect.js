@@ -60,12 +60,16 @@ export async function pageLooksLight(expectedUrl) {
   }
 
   function classifyChannels(channels) {
+    const lightness = relativeLuminance(channels);
+    return lightness >= .55 ? 'light' : lightness <= .20 ? 'dark' : 'uncertain';
+  }
+
+  function relativeLuminance(channels) {
     const [r, g, b] = Array.from(channels, value => {
       const channel = Number(value) / 255;
       return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
     });
-    const lightness = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return lightness >= .55 ? 'light' : lightness <= .20 ? 'dark' : 'uncertain';
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
 
   const root = styleFor(document.documentElement);
@@ -191,6 +195,42 @@ export async function pageLooksLight(expectedUrl) {
     return width <= .65 * innerWidth && height <= .42 * innerHeight &&
       width * height <= .24 * innerWidth * innerHeight;
   }
+  function translucentReadingSurface(stack, firstPaint) {
+    const layers = stack.slice(0, 32);
+    const main = firstPaint.closest('main,[role="main"]') ??
+      layers.find(node => node.matches('main,[role="main"]'));
+    if (!main) return false;
+    let tint;
+    for (const layer of layers.slice(layers.indexOf(firstPaint))) {
+      const style = styleFor(layer);
+      if (layer.matches('iframe,canvas,video,img,svg') || style.opacity !== '1' || style.filter !== 'none' ||
+          style.backdropFilter !== 'none' || style.mixBlendMode !== 'normal' || style.backgroundImage !== 'none' ||
+          style.backgroundClip.includes('text') || style.clipPath !== 'none') return false;
+      if (style.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
+      const fill = /^rgba\((\d+), (\d+), (\d+), (0?\.\d+)\)$/.exec(style.backgroundColor);
+      if (!fill) return false;
+      const channels = fill.slice(1, 4).map(Number);
+      const alpha = Number(fill[4]);
+      if (alpha >= .75 && Math.min(...channels) >= 224) {
+        const { width, height, left, right } = layer.getBoundingClientRect();
+        const reading = main.getBoundingClientRect();
+        if (width < .55 * innerWidth || height < .45 * innerHeight || reading.width < .55 * innerWidth ||
+            Math.abs(left - reading.left) > 24 || reading.right > right + 8) return false;
+        const ink = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(styleFor(main).color);
+        if (!ink) return false;
+        // Composite over black to bound the lightness even over unknown artwork.
+        // Allow one weak row tint and require readable dark ink on the result.
+        const darkest = relativeLuminance(channels.map((value, i) =>
+          value * alpha * (1 - (tint?.alpha ?? 0)) + (tint ? tint.channels[i] * tint.alpha : 0)));
+        const foreground = relativeLuminance(ink.slice(1));
+        return darkest >= .45 && foreground <= .05 && (darkest + .05) / (foreground + .05) >= 4.5;
+      }
+      if (tint || alpha > .15 || Math.max(...channels) > 32 || !main.contains(layer)) return false;
+      tint = { channels, alpha };
+    }
+    return false;
+  }
+
   function voteAt(x, y, tally, requireSection = false, layerLimit = 12, ignoreOverlay = null, identifyCode = false) {
     const stack = document.elementsFromPoint(innerWidth * x, innerHeight * y);
     const sampled = stack.slice(0, layerLimit);
@@ -222,6 +262,9 @@ export async function pageLooksLight(expectedUrl) {
       const style = styleFor(element);
       const paint = element === document.body && mediumLightBody && canvas === 'light' ? 'light' : surface(style);
       if (paint === 'light-veil') continue;
+      if (paint === 'uncertain' && canvas === 'dark' && !throughArtwork && !throughScrim &&
+          style.backgroundColor.startsWith('rgba(') && style.backgroundImage === 'none' &&
+          translucentReadingSurface(stack, element)) return 'light';
       if (tally && paint === 'uncertain') {
         const layer = dialogScrim(element, style);
         if (layer) consentLayers.set(layer, (consentLayers.get(layer) ?? 0) + 1);

@@ -114,6 +114,30 @@ try {
   }
   await login.close();
 
+  const translucentFixture = server.base + '/fixtures/diagnostics/translucent-reading-panel.html';
+  const translucent = await browser.open('about:blank');
+  async function translucentPanel(paint) {
+    const address = translucentFixture + '?paint=' + paint + '#list';
+    await translucent.send('Page.navigate', { url: address });
+    await until(() => translucent.evaluate(`location.href === ${JSON.stringify(address)} && document.readyState === 'complete'`),
+      paint + ' translucent fixture loaded');
+    return address;
+  }
+  await translucent.send('Emulation.setDeviceMetricsOverride', { width: 2048, height: 1039, deviceScaleFactor: 1.25, mobile: false });
+  const panelPaint = () => translucent.evaluate("getComputedStyle(document.querySelector('.panel')).backgroundColor");
+  for (const [paint, expected] of [['light', true], ['dark', false], ['weak', false], ['heavy', false], ['small', false]]) {
+    const address = await translucentPanel(paint);
+    if (paint === 'light') {
+      assert.deepEqual(await translucent.evaluate(`[
+        getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.panel')).backgroundColor,
+        getComputedStyle(document.querySelector('.row')).backgroundColor, getComputedStyle(document.querySelector('main')).color,
+        getComputedStyle(document.querySelector('.picture')).backgroundImage.startsWith('url(')
+      ]`), ['rgb(68, 68, 68)', 'rgba(255, 255, 255, 0.8)', 'rgba(0, 0, 0, 0.09)', 'rgb(32, 33, 36)', true]);
+    }
+    const [{ result }] = await browser.inRendererWorld(translucent, pageLooksLight, [address]);
+    assert.equal(result, expected, paint + ' translucent reading panel');
+  }
+
   await manager.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await until(() => manager.evaluate("document.querySelector('#open-autodetect')?.disabled === false"), 'Autodetect button ready');
   assert.ok(await manager.evaluate(`(() => {
@@ -342,6 +366,22 @@ try {
     await clearBadge(slowPage);
     await slowPage.send('Page.bringToFront');
     await until(async () => await badge(slowPage) === 'auto', 'selecting a loaded tab restores its automatic badge');
+    const emptyFragment = slowUrl + '#';
+    await slowPage.send('Page.navigate', { url: emptyFragment });
+    await until(() => slowPage.evaluate(`location.href === ${JSON.stringify(emptyFragment)}`), 'empty fragment navigation');
+    const beforeEmptyFragmentReload = await slowPage.evaluate('performance.timeOrigin');
+    holdAsset = true;
+    heldResponse = undefined;
+    await slowPage.send('Page.reload');
+    await until(() => heldResponse, 'empty fragment reload asset held');
+    await until(() => slowPage.evaluate(`performance.timeOrigin !== ${beforeEmptyFragmentReload} && document.readyState === 'interactive' &&
+      Number(getComputedStyle(document.body).backgroundColor.match(/\\d+/)?.[0]) < 80`),
+    'empty fragment uses the cached theme during document startup');
+    assert.equal((await paintAtStartup()).light, false, 'empty fragment starts dark from the shared cache entry');
+    heldResponse.end();
+    holdAsset = false;
+    await until(async () => await badge(slowPage) === 'auto', 'empty fragment retains its automatic badge');
+    assert.equal((await request({ type: 'list-autodetect-cache' })).cache[emptyFragment], undefined);
     await browser.rule(slowUrl, 'source');
     const settings = (await request({ type: 'status' })).autodetect;
     const beforeExcludedReload = await slowPage.evaluate('performance.timeOrigin');
@@ -431,6 +471,64 @@ try {
       await autoLogin.evaluate("getComputedStyle(document.body).backgroundColor === 'rgb(42, 70, 28)'");
   }, 'Autodetect dims the PrimeIT canvas and reports auto');
   await autoLogin.close();
+  const translucentLight = await translucentPanel('light');
+  await until(async () => (await state(translucent)).autodetectUrl === translucentLight &&
+    await badge(translucent) === 'auto' && await panelPaint() !== 'rgba(255, 255, 255, 0.8)',
+  'uncached translucent reading panel receives theme and badge');
+  await translucentPanel('dark');
+  await until(async () => !(await state(translucent)).enabled && await badge(translucent) === '' &&
+    await panelPaint() === 'rgba(18, 18, 18, 0.8)', 'dark translucent panel retains authored paint');
+  await translucent.close();
+  const fragmentFixture = server.base + '/fixtures/diagnostics/autodetect-fragment-views.html';
+  const fragmentPage = await browser.open(fragmentFixture + '#inbox');
+  await fragmentPage.send('Page.bringToFront');
+  const basePaint = () => fragmentPage.evaluate('getComputedStyle(document.body).backgroundColor');
+  const fragmentThemed = async view => (await state(fragmentPage)).autodetectUrl === fragmentFixture + view &&
+    await badge(fragmentPage) === 'auto' && await basePaint() === 'rgb(18, 18, 18)';
+  await until(() => fragmentThemed('#inbox'), 'first list detection');
+  await fragmentPage.evaluate("location.hash = '#inbox/ABcdefghijklmnop1'");
+  await until(() => fragmentThemed('#inbox/:item'), 'first detail detection');
+  for (const [hash, view] of [['#inbox', '#inbox'], ['#inbox/OtherMessageId987', '#inbox/:item'], ['#inbox', '#inbox']]) {
+    await fragmentPage.evaluate(`(() => {
+      window.viewFrames = [];
+      location.hash = ${JSON.stringify(hash)};
+      function sampleFrame() {
+        const fills = [document.body, document.querySelector('main')].map(node => getComputedStyle(node).backgroundColor);
+        viewFrames.push(fills);
+        if (viewFrames.length < 10) requestAnimationFrame(sampleFrame);
+      }
+      requestAnimationFrame(sampleFrame);
+    })()`);
+    await until(() => fragmentThemed(view), 'warm fragment navigation applies');
+    const frames = await until(() => fragmentPage.evaluate('viewFrames?.length === 10 && viewFrames'), 'warm navigation frame samples');
+    assert.ok(frames.every(fills => fills.every(fill => fill === 'rgb(18, 18, 18)')),
+      `Warm view presented light paint: ${JSON.stringify(frames)}`);
+  }
+  const fragmentCache = (await request({ type: 'list-autodetect-cache' })).cache;
+  assert.deepEqual(Object.keys(fragmentCache).filter(address => address.startsWith(fragmentFixture)).sort(),
+    [fragmentFixture + '#inbox', fragmentFixture + '#inbox/:item']);
+  await manager.evaluate("document.querySelector('#open-autodetect').click()");
+  await until(() => manager.evaluate("document.querySelector('#autodetect').open"), 'Autodetect settings reopened');
+  await manager.evaluate("document.querySelector('#autodetect-cache').open = true");
+  await until(() => manager.evaluate(`document.querySelector('#search-autodetect-cache').disabled === false &&
+    document.querySelector('#autodetect-cache-list').textContent.includes('Temporary detail view')`),
+    'cache dialog shows the active tab’s views');
+  await searchCache('autodetect-fragment-views');
+  const fragmentRows = () => manager.evaluate(`[...document.querySelectorAll('#autodetect-cache-list .rule')]
+    .map(row => row.textContent)`);
+  const rows = await fragmentRows();
+  assert.equal(rows.length, 2);
+  assert.ok(rows.some(text => text.includes('Temporary view')) && rows.some(text => text.includes('Temporary detail view')));
+  assert.ok(rows.every(text => !/:item|ABcdefghijklmnop1|OtherMessageId987/.test(text)));
+  await manager.evaluate(`[...document.querySelectorAll('#autodetect-cache-list .rule')]
+    .find(row => row.textContent.includes('Temporary detail view')).querySelector('button').click()`);
+  await until(async () => (await fragmentRows()).length === 1, 'detail is removed without removing its list');
+  assert.equal((await request({ type: 'list-autodetect-cache' })).cache[fragmentFixture + '#inbox/:item'], undefined);
+  await manager.evaluate("document.querySelector('#cancel-autodetect').click()");
+  await fragmentPage.evaluate("location.hash = '#settings'");
+  await until(async () => !(await state(fragmentPage)).enabled && await badge(fragmentPage) === '' &&
+    await basePaint() === 'rgb(23, 23, 23)', 'dark view in the same document remains authored');
+  await fragmentPage.close();
   // Keep the navigation variants foregrounded so Chromium does not batch the
   // late-content fixture's timer behind the detector's bounded recheck.
   await page.send('Page.bringToFront');

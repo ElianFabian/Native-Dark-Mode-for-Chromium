@@ -1,4 +1,6 @@
 {
+  "autodetectCacheSessionView": "Temporäre Ansicht",
+  "autodetectCacheSessionDetail": "Temporäre Detailansicht",
   "autodetectPauseHelp": "Deaktiviere Autodetect, um die gespeicherte Pauseneinstellung zu ändern.",
   "pauseRules": "Alle Regeln pausieren",
   "resumeRules": "Regeln fortsetzen",

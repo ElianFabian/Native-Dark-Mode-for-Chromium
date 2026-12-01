@@ -1313,20 +1313,27 @@ function renderAutodetectCache(focusIndex) {
   const query = searchAutodetectCache.value.trim().toLowerCase();
   list.replaceChildren();
   const entries = Object.entries(cacheView.cache)
-    .filter(([address]) => address.toLowerCase().includes(query))
-    .sort(([a], [b]) => a.localeCompare(b));
+    .map(([address, entry]) => {
+      const detail = entry.temporary && address.endsWith('/:item');
+      const label = detail ? address.replace(/\/:item$/, '') : address;
+      const noteKey = entry.temporary
+        ? (detail ? 'autodetectCacheSessionDetail' : 'autodetectCacheSessionView')
+        : legacyCacheLabels[entry.decision];
+      return { address, label, note: noteKey ? t(noteKey) : '' };
+    })
+    .filter(({ label, note }) => `${label} ${note}`.toLowerCase().includes(query))
+    .sort((a, b) => a.address.localeCompare(b.address));
   status.textContent = entries.length ? '' : t(Object.keys(cacheView.cache).length ? 'autodetectCacheNoMatches' : 'autodetectCacheEmpty');
-  for (const [index, [address, entry]] of entries.entries()) {
+  for (const [index, { address, label, note }] of entries.entries()) {
     const row = document.createElement('div');
     row.className = 'rule';
     const path = document.createElement('div');
-    path.textContent = address;
-    const legacyLabel = legacyCacheLabels[entry.decision];
-    if (legacyLabel) {
-      const note = document.createElement('div');
-      note.className = 'note';
-      note.textContent = t(legacyLabel);
-      path.append(note);
+    path.textContent = label;
+    if (note) {
+      const description = document.createElement('div');
+      description.className = 'note';
+      description.textContent = note;
+      path.append(description);
     }
     const remove = document.createElement('button');
     remove.type = 'button';

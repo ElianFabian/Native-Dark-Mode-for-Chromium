@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-fixture-ready="yes">
+<head>
+<meta charset="utf-8">
+<title>Autodetect between views</title>
+<style>
+  body { min-height: 100vh; margin: 0; color: #242424; background-color: white; font: 16px system-ui, sans-serif; }
+  body[data-view="settings"] { color: white; background-color: #171717; }
+  main { max-width: 760px; padding: 48px; margin: 0 auto; background-color: white; }
+  body[data-view="settings"] main { background-color: #171717; }
+  nav { display: flex; padding: 24px; gap: 20px; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="#inbox">List</a>
+  <a href="#inbox/ABcdefghijklmnop1">First entry</a>
+  <a href="#inbox/OtherMessageId987">Second entry</a>
+  <a href="#settings">Dark settings</a>
+</nav>
+<main><h1></h1></main>
+<script>
+  function showView() {
+    const view = location.hash === '#settings' ? 'settings' : location.hash.includes('/') ? 'entry' : 'inbox';
+    document.body.dataset.view = view;
+    const main = document.createElement('main');
+    const title = document.createElement('h1');
+    title.textContent = { inbox: 'List', entry: 'Entry details', settings: 'Settings' }[view];
+    main.append(title);
+    document.querySelector('main').replaceWith(main);
+  }
+  addEventListener('hashchange', showView);
+  showView();
+</script>
+</body>
+</html>

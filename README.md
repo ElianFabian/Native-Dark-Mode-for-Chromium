@@ -6,7 +6,7 @@
 
 Use Chromium's built-in dark mode on the websites and sections you choose. Save a rule once and the extension applies it when you return.
 
-**Version 0.15.1** pauses all saved rules while Autodetect is active, improves detection when a tab resumes loading, and restores separation between raised form cards and their backgrounds. [Release notes](docs/RELEASE-0.15.1.md)
+**Version 0.15.2** improves Autodetect for translucent inboxes, reduces flashes when switching between known views, and reuses cached detections for URLs ending in an empty fragment. [Release notes](docs/RELEASE-0.15.2.md)
 
 This project was built with AI assistance using OpenAI Codex.
 
@@ -75,7 +75,7 @@ When Autodetect applies a theme, the toolbar icon shows `auto` and the popup nam
 
 While Autodetect is on, it temporarily suspends all saved rules, including exclusions, and disables the manual pause button. Turning it off restores saved-rule behavior according to the previous manual pause or resume setting.
 
-In **Manage rules → Autodetect**, choose a **Cache duration** from 24 hours to one year. The default is 24 hours. A cached light page can start theming while it loads. Search by domain or path and use **Remove** to recheck an individual address on its next visit. **Clear cache** confirms removal of all entries, including any manual choices stored by earlier versions. Query strings are part of the local cache address. Incognito tabs and addresses with a fragment are evaluated without the cache. Backups omit the cache.
+In **Manage rules → Autodetect**, choose a **Cache duration** from 24 hours to one year. The default is 24 hours. A cached light page can start theming while it loads. Search by domain or path and use **Remove** to recheck an individual address on its next visit. **Clear cache** confirms removal of all entries, including any manual choices stored by earlier versions. Query strings are part of the local cache address. Supported fragment views, such as a list and its item details, remember a light detection separately for the selected cache duration within the same tab. The search lists these temporary views separately and omits item identifiers. Incognito tabs bypass both caches. Backups omit the caches.
 
 Closing **Autodetect** or **Rule defaults** with unsaved settings opens a discard confirmation.
 

@@ -1,24 +1,21 @@
 import { regionalBaseForHost, regionalDomain } from './domains.js';
 import { iconCdnPolicy } from './cdn-icon-resource.js';
 import { pageLooksLight } from './autodetect.js';
+import { autodetectCacheKey, autodetectSessionView } from './autodetect-view.js';
 
 export const CUSTOM_PRESETS = ['soft', 'contrast', 'chromium'];
 
 const millisecondsPerHour = 60 * 60 * 1000;
 const autodetectCacheHours = [24, 48, 168, 336, 720, 4320, 8760];
 
-function autodetectCacheKey(address) {
-  try {
-    const url = new URL(address);
-    return /^https?:$/.test(url.protocol) && !url.username && !url.password && url.href.length <= 2048 &&
-      url.href === url.origin + url.pathname + url.search ? url.href : undefined;
-  } catch { return undefined; }
-}
-
 function validAutodetectDecision(entry, now, cacheHours) {
   if (entry?.decision === 'apply' || entry?.decision === 'skip') return true;
   if (entry?.decision !== 'light') return false;
   const detectedAt = entry.detectedAt ?? entry.expiresAt - 24 * millisecondsPerHour;
+  return validAutodetectTime(detectedAt, now, cacheHours);
+}
+
+function validAutodetectTime(detectedAt, now, cacheHours) {
   return Number.isFinite(detectedAt) && detectedAt > 0 && detectedAt <= now &&
     now - detectedAt < cacheHours * millisecondsPerHour;
 }
@@ -232,8 +229,11 @@ export function normalizeAutodetect(input) {
 }
 
 export function selectWebsiteTheme(rule, paused, settings, address) {
-  if (settings.enabled) return { ...settings, preset: settings.preset === 'native' ? undefined : settings.preset,
-    autodetectUrl: address };
+  if (settings.enabled) {
+    const view = autodetectSessionView(address);
+    return { ...settings, preset: settings.preset === 'native' ? undefined : settings.preset,
+      autodetectUrl: view ?? autodetectCacheKey(address) ?? address, ...(view ? { watchFragmentViews: true } : {}) };
+  }
   return paused || rule?.enabled === false ? undefined : rule;
 }
 
@@ -327,27 +327,60 @@ export class RuleManager {
     return { autodetect, pausedRules };
   }
 
-  async autodetectCacheSnapshot() {
-    const [{ autodetectCache }, { cacheHours }] = await Promise.all([
-      this.api.storage.local.get('autodetectCache'), this.autodetectSettings()
+  async autodetectCacheSnapshot(includeViews = true) {
+    const [{ autodetectCache }, { cacheHours }, tabCaches] = await Promise.all([
+      this.api.storage.local.get('autodetectCache'), this.autodetectSettings(), includeViews ? this.viewCaches() : {}
     ]);
     const now = Date.now();
     const entries = Object.entries(autodetectCache ?? {});
     const cache = Object.fromEntries(entries.filter(([address, entry]) =>
       autodetectCacheKey(address) === address && validAutodetectDecision(entry, now, cacheHours)));
-    return { cache, canClear: entries.length > 0 };
+    const views = Object.values(tabCaches);
+    for (const tabViews of views) {
+      for (const [address, detectedAt] of Object.entries(tabViews)) {
+        if (validAutodetectTime(detectedAt, now, cacheHours) && detectedAt > (cache[address]?.detectedAt ?? 0)) {
+          cache[address] = { decision: 'light', detectedAt, temporary: true };
+        }
+      }
+    }
+    return { cache, canClear: entries.length > 0 || views.length > 0 };
   }
 
   async listAutodetectCache() {
-    return (await this.autodetectCacheSnapshot()).cache;
+    return (await this.autodetectCacheSnapshot(false)).cache;
+  }
+
+  async viewCaches() {
+    return Object.fromEntries(Object.entries(await this.api.storage.session.get(null))
+      .filter(([key]) => key.startsWith('autodetectViews:')));
   }
 
   async cachedAutodetectDecision(tab, settings) {
     const key = !tab.incognito && autodetectCacheKey(tab.url);
-    if (!key) return undefined;
+    if (!key) return this.cachedViewDecision(tab, settings.cacheHours);
     const { autodetectCache } = await this.api.storage.local.get('autodetectCache');
     const entry = autodetectCache?.[key];
     return validAutodetectDecision(entry, Date.now(), settings.cacheHours) ? entry.decision : undefined;
+  }
+
+  async cachedViewDecision(tab, cacheHours) {
+    const view = !tab.incognito && autodetectSessionView(tab.url);
+    if (!view || !Number.isInteger(tab.id)) return undefined;
+    const key = `autodetectViews:${tab.id}`;
+    const values = await this.api.storage.session.get(key);
+    return validAutodetectTime(values[key]?.[view], Date.now(), cacheHours) ? 'light' : undefined;
+  }
+
+  rememberViewDecision(tabId, view, revision, cacheHours) {
+    return this.enqueueMutation(async () => {
+      if (revision !== this.autodetectCacheRevision) return;
+      const key = `autodetectViews:${tabId}`;
+      const values = await this.api.storage.session.get(key);
+      const now = Date.now();
+      const recent = Object.entries(values[key] ?? {}).filter(([address, timestamp]) =>
+        address !== view && validAutodetectTime(timestamp, now, cacheHours)).slice(-15);
+      await this.api.storage.session.set({ [key]: Object.fromEntries([...recent, [view, now]]) });
+    });
   }
 
   async rendererConfiguration(tab) {
@@ -364,7 +397,8 @@ export class RuleManager {
     const key = settings.enabled && !tab.incognito && autodetectCacheKey(tab.url);
     const entry = key && autodetectCache?.[key];
     const cached = validAutodetectDecision(entry, Date.now(), settings.cacheHours) ? entry.decision : undefined;
-    return { rule: matchingRule(rules, tab.url ?? ''), paused, settings, cached };
+    return { rule: matchingRule(rules, tab.url ?? ''), paused, settings,
+      cached: cached ?? (settings.enabled ? await this.cachedViewDecision(tab, settings.cacheHours) : undefined) };
   }
 
   invalidateRendererConfiguration() {
@@ -374,6 +408,8 @@ export class RuleManager {
   clearAutodetectCache() {
     return this.enqueueMutation(async () => {
       await this.api.storage.local.set({ autodetectCache: {} });
+      const viewKeys = Object.keys(await this.viewCaches());
+      if (viewKeys.length) await this.api.storage.session.remove(viewKeys);
       this.autodetectCacheRevision++;
     });
   }
@@ -381,15 +417,36 @@ export class RuleManager {
   updateAutodetectCache(address, decision, revision = this.autodetectCacheRevision) {
     return this.enqueueMutation(async () => {
       const cache = await this.listAutodetectCache();
-      if (!autodetectCacheKey(address)) return cache;
-      if (decision === 'light' && revision === this.autodetectCacheRevision && !cache[address]) {
-        cache[address] = { decision, detectedAt: Date.now() };
-      } else if (cache[address] && decision === 'forget') {
-        delete cache[address];
+      const key = autodetectCacheKey(address);
+      if (!key) return cache;
+      if (decision === 'light' && revision === this.autodetectCacheRevision && !cache[key]) {
+        cache[key] = { decision, detectedAt: Date.now() };
+      } else if (cache[key] && decision === 'forget') {
+        delete cache[key];
       } else return cache;
       await this.api.storage.local.set({ autodetectCache: cache });
       return cache;
     });
+  }
+
+  async forgetAutodetectCacheEntry(address) {
+    if (autodetectCacheKey(address)) {
+      await this.updateAutodetectCache(address, 'forget');
+    } else if (typeof address === 'string') {
+      await this.enqueueMutation(async () => {
+        const remaining = {}, emptyKeys = [];
+        for (const [key, views] of Object.entries(await this.viewCaches())) {
+          if (!Object.hasOwn(views, address)) continue;
+          delete views[address];
+          if (Object.keys(views).length) remaining[key] = views;
+          else emptyKeys.push(key);
+        }
+        if (Object.keys(remaining).length) await this.api.storage.session.set(remaining);
+        if (emptyKeys.length) await this.api.storage.session.remove(emptyKeys);
+        this.autodetectCacheRevision++;
+      });
+    }
+    return this.autodetectCacheSnapshot();
   }
 
   save(input, replacedSectionId) {
@@ -562,6 +619,7 @@ export class RuleManager {
       const automatic = cached || restored ? { ...resolved, immediate: true } : resolved;
       if (cached) return automatic;
       const key = !tab.incognito && autodetectCacheKey(tab.url);
+      const view = !tab.incognito && autodetectSessionView(tab.url);
       return { ...automatic, probe: async () => {
           const revision = this.autodetectCacheRevision;
           try {
@@ -584,7 +642,10 @@ export class RuleManager {
             if (!latest.enabled || latest.preset !== settings.preset ||
               latest.emphasizeSeparators !== settings.emphasizeSeparators ||
               (resolved.preset === 'chromium' && latest.attenuateIntenseBackgrounds !== settings.attenuateIntenseBackgrounds)) return false;
-            if (!key) return true;
+            if (!key) {
+              if (view) await this.rememberViewDecision(tabId, view, revision, latest.cacheHours).catch(() => {});
+              return true;
+            }
             const updated = await this.updateAutodetectCache(key, 'light', revision).catch(() => ({}));
             return updated[key]?.decision !== 'skip';
           } catch { return false; }

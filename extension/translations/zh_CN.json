@@ -1,4 +1,6 @@
 {
+  "autodetectCacheSessionView": "临时视图",
+  "autodetectCacheSessionDetail": "临时详情视图",
   "autodetectPauseHelp": "关闭 Autodetect 后即可更改已保存的暂停设置。",
   "pauseRules": "暂停所有规则",
   "resumeRules": "恢复规则",
