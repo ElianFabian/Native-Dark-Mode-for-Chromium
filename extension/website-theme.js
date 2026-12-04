@@ -230,6 +230,7 @@
   const authoredLabColors = new Map();
   const paletteTransitionRules = new Map();
   const paletteTransitions = new WeakMap();
+  const paletteRoles = new WeakMap();
   const paletteFades = new WeakMap();
   const paletteRepairs = new WeakMap();
   const palettePaintRules = new Map();
@@ -5543,9 +5544,20 @@
 
   const observationOptions = { subtree: true, childList: true, characterData: true,
     attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'hidden', 'open', 'data-theme', 'href',
-      'aria-current', 'aria-selected', 'aria-label', 'aria-disabled', 'aria-hidden', 'aria-expanded'] };
+      'aria-current', 'aria-selected', 'aria-label', 'aria-disabled', 'aria-hidden', 'aria-expanded', marker, transitionMarker] };
   const chromiumObservationOptions = { subtree: true, childList: true, characterData: true,
     attributes: true, attributeOldValue: true };
+
+  function restorePaintMarker(element, attribute) {
+    // Some applications reconcile attributes on existing DOM nodes. The
+    // renderer still owns the computed rule even if its marker was stripped.
+    if (!marked.has(element) || !element.isConnected) return;
+    const chromium = elementColorRules.get(element);
+    const transition = paletteTransitions.get(element);
+    const value = attribute === marker ? chromium?.token ?? paletteRoles.get(element) :
+      chromium ? chromium.transition && chromium.token : transition && paletteTransitionRules.get(transition.guard);
+    if (value != null && element.getAttribute(attribute) !== value) element.setAttribute(attribute, value);
+  }
 
   function schedule(root) {
     if (root?.isConnected && (root.getRootNode() !== document || !pending.has(document.documentElement))) {
@@ -5950,6 +5962,7 @@
       const [element] = update;
       let roles = update[1];
       if (!roles) {
+        paletteRoles.delete(element);
         if (marked.delete(element)) {
           element.removeAttribute(marker);
           element.removeAttribute(transitionMarker);
@@ -5962,10 +5975,14 @@
       const repair = paletteRepairs.get(element);
       if (repair) roles += ` ${palettePaintRole(...repair, rules)}`;
       update[1] = roles;
+      paletteRoles.set(element, roles);
       if (element.getAttribute(marker) !== roles) element.setAttribute(marker, roles);
       marked.add(element);
       const transition = paletteTransitions.get(element);
-      if (!transition) continue;
+      if (!transition) {
+        element.removeAttribute(transitionMarker);
+        continue;
+      }
       let token = paletteTransitionRules.get(transition.guard);
       if (token === undefined) {
         token = String(paletteTransitionRules.size);
@@ -6148,7 +6165,10 @@
     const controlIcons = [];
     function applyFixes() {
       for (const rule of rules) sheet.insertRule(rule, sheet.cssRules.length);
-      for (const [element, roles] of fixes) element.setAttribute(marker, roles);
+      for (const [element, roles] of fixes) {
+        paletteRoles.set(element, roles);
+        element.setAttribute(marker, roles);
+      }
       rules.length = fixes.length = 0;
       backgrounds.clear();
     }
@@ -6623,6 +6643,7 @@
       for (const element of marked) {
         element.removeAttribute(marker);
         element.removeAttribute(transitionMarker);
+        paletteRoles.delete(element);
         paletteTransitions.delete(element);
       }
       marked.clear();
@@ -6674,7 +6695,11 @@
           const target = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
           if (record.type === 'attributes') {
             const attribute = record.attributeName;
-            if (attribute === marker || attribute === transitionMarker || attribute === sampleMarker) continue;
+            if (attribute === marker || attribute === transitionMarker) {
+              restorePaintMarker(target, attribute);
+              continue;
+            }
+            if (attribute === sampleMarker) continue;
             const value = target.getAttributeNS(record.attributeNamespace, attribute);
             if (record.oldValue === value ||
                 (attribute === 'style' && movementStyle(record.oldValue) === movementStyle(value))) continue;
@@ -6751,6 +6776,10 @@
       }
       for (const record of records) {
         const target = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+        if (record.attributeName === marker || record.attributeName === transitionMarker) {
+          restorePaintMarker(target, record.attributeName);
+          continue;
+        }
         forgetOverlayInk(target);
         if (target?.closest('style')) {
           const root = target.getRootNode();
@@ -6779,6 +6808,7 @@
             if (marked.delete(element)) {
               element.removeAttribute(marker);
               element.removeAttribute(transitionMarker);
+              paletteRoles.delete(element);
               paletteTransitions.delete(element);
             }
           }

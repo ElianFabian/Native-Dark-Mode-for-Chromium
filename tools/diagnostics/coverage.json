@@ -1,5 +1,12 @@
 [
   {
+    "id": "apps-launcher-favorites",
+    "symptom": "Colors look wrong in the apps launcher favorites panel",
+    "status": "partial",
+    "cases": ["apps-launcher-favorites"],
+    "evidence": "The reporter saw dark paint before the screenshot's pale panels, light labels and dark pencil. In isolated Windows Chrome, the public launcher removed the markers while the same nodes and active rules remained in place, reverting the dark fills to RGB(233,238,246) and RGB(248,250,253). After repair the public Simulated Native trace retained RGB(36,40,46) and RGB(30,31,33). The local case simulates attribute removal on the same nodes and checks all custom themes, first-frame fills, label and glyph paint, transition guards, sprite position and exclusion cleanup. The signed-in launch remains unverified."
+  },
+  {
     "id": "site-image-dimming",
     "symptom": "Large result images glare against a dark page",
     "status": "partial",

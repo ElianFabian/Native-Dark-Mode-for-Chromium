@@ -6,7 +6,7 @@
 
 Usa el modo oscuro integrado en Chromium en las webs y secciones que elijas. Guarda una regla una vez y la extensión la aplicará cuando vuelvas.
 
-La **versión 0.16.0** añade atenuación global de imágenes con un nivel ajustable, retira el modo experimental Autodetect y muestra el estado de la regla junto al título del popup. [Notas de la versión en inglés](docs/RELEASE-0.16.0.md)
+La **versión 0.16.1** corrige la pérdida de colores oscuros cuando componentes como el lanzador de aplicaciones de Google se actualizan después de abrirse. [Notas de la versión en inglés](docs/RELEASE-0.16.1.md)
 
 Este proyecto se desarrolló con la ayuda de IA mediante OpenAI Codex.
 

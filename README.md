@@ -6,7 +6,7 @@
 
 Use Chromium's built-in dark mode on the websites and sections you choose. Save a rule once and the extension applies it when you return.
 
-**Version 0.16.0** adds global image dimming with an adjustable level, retires experimental Autodetect, and shows the saved-rule status next to the popup title. [Release notes](docs/RELEASE-0.16.0.md)
+**Version 0.16.1** fixes a loss of dark colors when components such as the Google apps launcher update after opening. [Release notes](docs/RELEASE-0.16.1.md)
 
 This project was built with AI assistance using OpenAI Codex.
 

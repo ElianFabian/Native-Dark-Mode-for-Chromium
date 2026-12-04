@@ -83,6 +83,7 @@ try {
   if(flags.includes('--browser')) await run('Renderer identity checks',process.execPath,['--experimental-websocket','scripts/dev/diagnostics/check-identity.mjs']);
   if(flags.includes('--browser')) await run('Visual viewer checks',process.execPath,['--experimental-websocket','scripts/dev/diagnostics/check-visual-viewer.mjs']);
   if(flags.includes('--browser')) await run('Parent disconnect cleanup',process.execPath,['--experimental-websocket','scripts/dev/diagnostics/check-parent-disconnect.mjs']);
+  if(flags.includes('--browser')) await run('Apps launcher paint retention',process.execPath,['--experimental-websocket','scripts/dev/diagnostics/check-apps-launcher.mjs']);
   if(flags.includes('--browser')) await run('Simulated Native source scheme',process.execPath,['--experimental-websocket','scripts/dev/diagnostics/check-source-scheme.mjs']);
   if(flags.includes('--browser')) await run('Saved rules and popup',process.execPath,['--experimental-websocket','scripts/dev/diagnostics/check-saved-rule-ui.mjs']);
   if(flags.includes('--browser')) await run('Global image dimming',process.execPath,['--experimental-websocket','scripts/dev/diagnostics/check-image-dimming.mjs']);

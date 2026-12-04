@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Apps launcher favorites report</title>
+<style id="unpainted-control">
+  body { margin: 24px; font: 16px system-ui; }
+  .launcher { box-sizing: border-box; width: min(344px,100%); max-height: 413px; overflow: auto; padding: 8px; border-radius: 28px; background: #e9eef6; transition: background-color 150ms; }
+  .favorites, .public-grid { box-sizing: border-box; width: min(328px,100%); padding: 12px; border-radius: 20px; color: #444746; }
+  .favorites { background: #f8fafd; }
+  .favorites > div:first-child { display: flex; align-items: center; justify-content: space-between; }
+  h2 { margin: 0; font-size: 1.1rem; }
+  ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+  li > a { display: grid; place-items: center; align-content: center; width: 88px; height: 88px; color: inherit; border-radius: 12px; text-decoration: none; }
+  li > a:is(:hover, :focus-visible) { background-color: #e8eaed; }
+  button { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 18px; border: 0; border-radius: 52px; background: #d3e3fd; overflow: hidden; cursor: pointer; }
+  button svg { width: 20px; height: 20px; fill: #444746; }
+  button::before { position: absolute; inset: 0; content: ""; background: transparent; }
+  button:hover::before { background: rgb(4 30 73 / 8%); }
+  button:active::before { background: rgb(4 30 73 / 12%); }
+  .sprite { display: block; width: 53px; height: 53px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='53' height='116'%3E%3Ccircle cx='26' cy='26' r='18' fill='%234285f4'/%3E%3Crect x='9' y='67' width='35' height='35' rx='8' fill='%23fbbc04'/%3E%3Ccircle cx='26' cy='84' r='11' fill='%23ea4335'/%3E%3C/svg%3E") no-repeat; }
+</style>
+<h1>Apps launcher favorites report</h1>
+<p>Reduced specimen. The public launcher supplies the panel sizes and fills, tile size, and edit button paints. The app sprite, surrounding layout and transition control are synthetic. The browser check removes renderer attributes from the existing launcher nodes and measures the next frame.</p>
+<div class="launcher">
+<section class="favorites" aria-labelledby="favorites-heading">
+  <div>
+    <h2 id="favorites-heading">Your favorites</h2>
+    <button type="button" aria-label="Edit favorites" aria-describedby="favorites-heading">
+      <!-- Edit glyph from the supplied launcher fragment. -->
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#edit-clip)"><path d="M3 17H4.425L14.2 7.225L12.775 5.8L3 15.575V17ZM1 19V14.75L14.2 1.575C14.4 1.39166 14.6167 1.25 14.85 1.15C15.1 1.05 15.3583 0.999999 15.625 0.999999C15.8917 0.999999 16.15 1.05 16.4 1.15C16.65 1.25 16.8667 1.4 17.05 1.6L18.425 3C18.625 3.18333 18.7667 3.4 18.85 3.65C18.95 3.9 19 4.15 19 4.4C19 4.66667 18.95 4.925 18.85 5.175C18.7667 5.40833 18.625 5.625 18.425 5.825L5.25 19H1ZM17 4.4L15.6 3L17 4.4ZM13.475 6.525L12.775 5.8L14.2 7.225L13.475 6.525Z"/></g><defs><clipPath id="edit-clip"><rect width="20" height="20" fill="white"/></clipPath></defs></svg>
+    </button>
+  </div>
+  <ul>
+    <li draggable="true"><a href="#calendar"><span class="sprite" style="background-position:0 -58px"></span>Calendar</a></li>
+    <li draggable="true"><a href="#files"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#444746" d="M4 8h9l3 3h12v14H4z"/></svg>Files</a></li>
+  </ul>
+</section>
+<h2>Public grid control</h2>
+<section class="public-grid" aria-label="Public app grid">
+  <ul>
+    <li><a href="#public-calendar"><span class="sprite" style="background-position:0 -58px"></span>Calendar</a></li>
+  </ul>
+</section>
+</div>
+</html>
