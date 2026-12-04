@@ -1,9 +1,6 @@
-import { autodetectViewIdentity } from './autodetect-view.js';
-
-export function websitePresetOptions({ preset, emphasizeSeparators, attenuateIntenseBackgrounds, watchFragmentViews }) {
+export function websitePresetOptions({ preset, emphasizeSeparators, attenuateIntenseBackgrounds }) {
   return { preset, ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
-    ...(preset === 'chromium' && attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
-    ...(preset && watchFragmentViews ? { watchFragmentViews: true } : {}) };
+    ...(preset === 'chromium' && attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}) };
 }
 
 export class DarkModeController {
@@ -24,24 +21,9 @@ export class DarkModeController {
   }
 
   async writeBadge(tabId, value) {
-    const text = value.enabled ? (value.autodetectUrl ? 'auto' : 'on') : value.error ? '!' : '';
+    const text = value.enabled ? 'on' : value.error ? '!' : '';
     await this.api.action.setBadgeText({ tabId, text });
     await this.api.action.setBadgeBackgroundColor({ tabId, color: value.error ? '#b45309' : '#2563eb' });
-  }
-
-  async restoreAutomaticBadge(tabId, state) {
-    if (await this.api.action.getBadgeText({ tabId }) !== 'auto') await this.writeBadge(tabId, state);
-  }
-
-  tabActivated(tabId) {
-    return this.enqueue(tabId, async () => {
-      const state = await this.read(tabId);
-      if (!state.enabled || !state.autodetectUrl || state.suspended) return;
-      const tab = await this.api.tabs.get(tabId);
-      if (tab.status === 'complete' && !tab.pendingUrl && autodetectViewIdentity(tab.url) === state.autodetectUrl) {
-        await this.restoreAutomaticBadge(tabId, state);
-      }
-    });
   }
 
   enqueue(tabId, operation) {
@@ -55,16 +37,9 @@ export class DarkModeController {
 
   reconcile(tabId, resolveRule, automatic) {
     return this.enqueue(tabId, async () => {
-      let state = await this.read(tabId);
+      const state = await this.read(tabId);
       if (automatic && state.suspended) return state;
       const rule = await resolveRule();
-      if (rule?.probe && (!state.enabled || state.autodetectUrl !== rule.autodetectUrl)) {
-        if (state.enabled) {
-          state = await this.applyRule(tabId, state);
-          if (state.error) return state;
-        }
-        if (!await rule.probe()) return state;
-      }
       return this.applyRule(tabId, state, rule);
     });
   }
@@ -74,21 +49,13 @@ export class DarkModeController {
     if (preset) {
       const { iconCdnOrigin } = rule;
       const settings = { ...websitePresetOptions(rule),
-        ...(iconCdnOrigin ? { iconCdnOrigin } : {}),
-        ...(rule.autodetectUrl ? { autodetectUrl: rule.autodetectUrl } : {}) };
+        ...(iconCdnOrigin ? { iconCdnOrigin } : {}) };
       if (state.enabled && !state.preset) {
         return this.applyNative(tabId, false, state, settings);
       }
       const next = state.preset === preset && state.emphasizeSeparators === settings.emphasizeSeparators &&
-        state.iconCdnOrigin === iconCdnOrigin && state.attenuateIntenseBackgrounds === settings.attenuateIntenseBackgrounds &&
-        state.autodetectUrl === settings.autodetectUrl && state.watchFragmentViews === settings.watchFragmentViews
+        state.iconCdnOrigin === iconCdnOrigin && state.attenuateIntenseBackgrounds === settings.attenuateIntenseBackgrounds
         ? state : { enabled: true, ...settings };
-      if (settings.autodetectUrl) {
-        await this.sendPreset(tabId, settings, rule.immediate);
-        if (next !== state) return this.write(tabId, next);
-        await this.restoreAutomaticBadge(tabId, state);
-        return state;
-      }
       if (next !== state) await this.write(tabId, next);
       try { await this.sendPreset(tabId, settings, rule.immediate); }
       catch (error) {
@@ -98,7 +65,7 @@ export class DarkModeController {
       return next;
     }
     if (state.preset) {
-      if (rule?.enabled) return this.applyNative(tabId, true, state, undefined, rule.autodetectUrl);
+      if (rule?.enabled) return this.applyNative(tabId, true, state);
       const previous = state;
       state = await this.write(tabId, { enabled: false });
       try { await this.sendPreset(tabId); }
@@ -108,7 +75,7 @@ export class DarkModeController {
       }
     }
     if (!rule?.enabled && !state.enabled) return state;
-    return this.applyNative(tabId, Boolean(rule?.enabled), state, undefined, rule?.autodetectUrl);
+    return this.applyNative(tabId, Boolean(rule?.enabled), state);
   }
 
   async sendPreset(tabId, settings = {}, immediate = false) {
@@ -150,7 +117,7 @@ export class DarkModeController {
     return /Receiving end does not exist|message port closed/i.test(error.message);
   }
 
-  async applyNative(tabId, enabled, old, replacementPreset, autodetectUrl) {
+  async applyNative(tabId, enabled, old, replacementPreset) {
     const target = { tabId };
     let attached = old.enabled && !old.preset;
     let clearingPreset = false;
@@ -169,7 +136,7 @@ export class DarkModeController {
           clearingPreset = true;
           await this.sendPreset(tabId);
         }
-        return await this.write(tabId, { enabled: true, ...(autodetectUrl ? { autodetectUrl } : {}) });
+        return await this.write(tabId, { enabled: true });
       }
       if (attached) {
         // Prepare the CSS renderer while Native is still covering the page.

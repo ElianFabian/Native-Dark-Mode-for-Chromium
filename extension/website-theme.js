@@ -4754,6 +4754,7 @@
       }
     }
     let textFill;
+    let followTextColor = false;
     let isolateLabel = false;
     let undimLabel = false;
     const editable = (select || element.matches(textInput)) && !element.matches(':disabled, [aria-disabled="true"]');
@@ -4791,6 +4792,13 @@
         }
         const accent = authoredAccentInk(element, backdrop, 4.5);
         if (accent && !inlineImportant && !explicitFill) color = accent;
+        // A fixed fill may resolve to the same value as the authored color,
+        // but unlike currentColor it would stay dark when color is repaired.
+        // Keep descendants using their own color when they inherit this fill.
+        followTextColor = !textFill && !explicitFill && !inlineImportant && color &&
+          backdropLight < .18 && !style.backgroundClip.includes('text') &&
+          contrastRatio(luminance(compositeColor(fill, backdrop)), backdropLight) < 4.5 &&
+          contrastRatio(luminance(compositeColor(color, backdrop)), backdropLight) >= 4.5;
       }
     }
     const brightness = /^brightness\(([\d.]+)\)$/.exec(style.filter);
@@ -4908,7 +4916,8 @@
         !stickyTransition && !imageLabel) return null;
     const declarations = [
       color ? `color: ${rgba(color)} !important;` : '',
-      textFill ? `-webkit-text-fill-color: ${rgba(textFill)} !important;` : '',
+      textFill ? `-webkit-text-fill-color: ${rgba(textFill)} !important;` :
+        followTextColor ? '-webkit-text-fill-color: currentColor !important;' : '',
       surface ? `background-color: ${rgba(surface)} !important;` : '',
       artworkFilter ? `filter: ${artworkFilter} !important;` : '',
       artworkContent,
@@ -6530,16 +6539,27 @@
     scheduleDocument();
   }
 
-  let paintedViewFragment;
-  function paintFragmentViewBeforeFrame() {
-    if (paintedViewFragment === undefined || !dirtySurfaces.size || paintedViewFragment === location.hash) return;
-    paintedViewFragment = location.hash;
-    // The application can replace its visible panel as part of the navigation.
-    // Give that dirty batch the same pre-paint path as other visible state changes.
-    paintStateBeforeFrame();
+  let foregroundPaintFrame;
+  function stopForegroundPaint() {
+    cancelAnimationFrame(foregroundPaintFrame);
+    foregroundPaintFrame = undefined;
+  }
+  function refreshForegroundPaint(event) {
+    if (!event.isTrusted) return;
+    stopForegroundPaint();
+    if (document.hidden) return;
+    // Include mutations made by the application's first animation frame
+    // after the tab becomes visible, regardless of callback order.
+    foregroundPaintFrame = requestAnimationFrame(() => {
+      foregroundPaintFrame = requestAnimationFrame(stopForegroundPaint);
+    });
+    paintForegroundBeforeFrame();
+  }
+  function paintForegroundBeforeFrame() {
+    if (dirtySurfaces.size && foregroundPaintFrame !== undefined) paintStateBeforeFrame();
   }
 
-  function setPreset(next, immediate = false, separators = false, cdn, attenuation = false, watchFragmentViews = false) {
+  function setPreset(next, immediate = false, separators = false, cdn, attenuation = false) {
     if (next !== 'chromium' && !Object.hasOwn(palettes, next)) next = undefined;
     attenuation = next === 'chromium' && attenuation === true;
     if (!next || window !== window.top) cdn = undefined;
@@ -6548,8 +6568,6 @@
     if (switchingRenderer || (changingCdn && preset && next)) setPreset();
     if (changingCdn) cdnIconStages.clear();
     enabledIconCdn = cdn;
-    if (next && watchFragmentViews && window === window.top) paintedViewFragment ??= location.hash;
-    else paintedViewFragment = undefined;
     if (sheet && next && !document.adoptedStyleSheets.includes(sheet)) {
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     }
@@ -6575,6 +6593,8 @@
       document.removeEventListener('pointerout', refreshHoverPaint, true);
       document.removeEventListener('focusin', refreshHoverPaint, true);
       document.removeEventListener('focusout', refreshHoverPaint, true);
+      document.removeEventListener('visibilitychange', refreshForegroundPaint);
+      stopForegroundPaint();
       window.removeEventListener('resize', refreshChromium);
       window.removeEventListener('resize', refreshIllustratedLinks);
       cancelIdleCallback(idleBatch);
@@ -6707,7 +6727,7 @@
           }
           if (record.removedNodes.length) removed = true;
         }
-        paintFragmentViewBeforeFrame();
+        paintForegroundBeforeFrame();
         if (!removed) return;
         // Release detached candidates even if there is no subsequent scroll.
         scrollCandidates = undefined;
@@ -6764,7 +6784,7 @@
           }
         }
       }
-      paintFragmentViewBeforeFrame();
+      paintForegroundBeforeFrame();
     });
     observer.observe(document, next === 'chromium' ? chromiumObservationOptions : observationOptions);
     document.addEventListener('load', stylesLoaded, true);
@@ -6773,6 +6793,7 @@
     document.addEventListener('pointerout', refreshHoverPaint, { capture: true, passive: true });
     document.addEventListener('focusin', refreshHoverPaint, { capture: true, passive: true });
     document.addEventListener('focusout', refreshHoverPaint, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', refreshForegroundPaint);
     if (next === 'chromium') {
       window.addEventListener('resize', refreshChromium);
       if (document.readyState === 'loading') {
@@ -6797,7 +6818,7 @@
     const request = ++revision;
     void chrome.runtime.sendMessage({ type: 'website-preset', restored }).then(response => {
       if (request === revision) setPreset(response?.preset, response?.immediate === true, response?.emphasizeSeparators,
-        response?.iconCdnOrigin, response?.attenuateIntenseBackgrounds, response?.watchFragmentViews === true);
+        response?.iconCdnOrigin, response?.attenuateIntenseBackgrounds);
       if (restored && window === window.top) {
         // Reconcile only after the restored document has consumed the current preset.
         return chrome.runtime.sendMessage({ type: 'website-restored' });
@@ -6823,16 +6844,14 @@
     const previousSeparators = emphasizeSeparators;
     const previousCdn = enabledIconCdn;
     const previousAttenuation = attenuateIntenseBackgrounds;
-    const previousWatch = paintedViewFragment !== undefined;
     const cdn = Object.hasOwn(message, 'iconCdnOrigin') ? message.iconCdnOrigin ?? undefined : previousCdn;
-    setPreset(message.preset, message.immediate === true, message.emphasizeSeparators, cdn, message.attenuateIntenseBackgrounds,
-      message.watchFragmentViews === true);
+    setPreset(message.preset, message.immediate === true, message.emphasizeSeparators, cdn, message.attenuateIntenseBackgrounds);
     const root = document.documentElement;
     const style = root && getComputedStyle(root);
     const applied = !preset || Boolean(style && (preset === 'chromium'
       ? style.getPropertyValue(chromiumProbe).trim() === 'yes'
       : style.getPropertyValue(paletteProbe).trim() === palettes[preset]?.base));
-    if (!applied) setPreset(previous, false, previousSeparators, previousCdn, previousAttenuation, previousWatch);
+    if (!applied) setPreset(previous, false, previousSeparators, previousCdn, previousAttenuation);
     reply(applied);
   };
   chrome.runtime.onMessage.addListener(globalThis.nativeDarkModeWebsiteThemeListenerV4);

@@ -6,7 +6,7 @@
 
 Use Chromium's built-in dark mode on the websites and sections you choose. Save a rule once and the extension applies it when you return.
 
-**Version 0.15.2** improves Autodetect for translucent inboxes, reduces flashes when switching between known views, and reuses cached detections for URLs ending in an empty fragment. [Release notes](docs/RELEASE-0.15.2.md)
+**Version 0.16.0** adds global image dimming with an adjustable level, retires experimental Autodetect, and shows the saved-rule status next to the popup title. [Release notes](docs/RELEASE-0.16.0.md)
 
 This project was built with AI assistance using OpenAI Codex.
 
@@ -65,19 +65,15 @@ On protected extension stores, internal browser or extension pages, and detected
 
 In **Simulated Native**, enable **Dim intense backgrounds** below the theme choices in the popup or rule manager to tone down large, vividly colored backgrounds. It starts off. **Rule defaults** can opt new rules in, and backups retain the setting.
 
+Use **Dim images** near the top of the popup to reduce the brightness of large images across websites. Use the slider to dim images by 5% to 90%, starting at 35%. The popup remembers one switch and level for all websites, including pages that supply their own dark theme.
+
 In the rule manager, open **Rule defaults** to choose the theme, separator level, scope, and domain switches for new rules. Entire website and Path section keep separate domain settings. Path section also lets you choose whether to include subpaths. Existing rules keep their settings. The parent-domain and regional-domain switches apply where the address supports them.
 
 Use **Pause all rules** next to **Saved websites and sections** to suspend saved themes. **Resume rules** reapplies the enabled rules. Each rule keeps its saved state. The pause is local to this browser profile and stays out of exports.
 
-Use the **Autodetect** switch beside the popup title to turn automatic theming on or off. In the rule manager, open **Autodetect** to choose a theme and separator level for clearly light pages. Autodetect starts off and applies themes without saving rules. Custom themes use the selected separator level. Native retains that choice for later use with a custom theme. Autodetect also has its own **Dim intense backgrounds** switch, available only with Simulated Native. It starts off. These preferences are stored locally.
+The popup shows the rule status next to its title. An active saved rule shows `on` in the toolbar badge. Closing **Rule defaults** with unsaved changes opens a discard confirmation.
 
-When Autodetect applies a theme, the toolbar icon shows `auto` and the popup names the applied theme. An active saved rule shows `on`. The popup also indicates when saved rules are paused.
-
-While Autodetect is on, it temporarily suspends all saved rules, including exclusions, and disables the manual pause button. Turning it off restores saved-rule behavior according to the previous manual pause or resume setting.
-
-In **Manage rules → Autodetect**, choose a **Cache duration** from 24 hours to one year. The default is 24 hours. A cached light page can start theming while it loads. Search by domain or path and use **Remove** to recheck an individual address on its next visit. **Clear cache** confirms removal of all entries, including any manual choices stored by earlier versions. Query strings are part of the local cache address. Supported fragment views, such as a list and its item details, remember a light detection separately for the selected cache duration within the same tab. The search lists these temporary views separately and omits item identifiers. Incognito tabs bypass both caches. Backups omit the caches.
-
-Closing **Autodetect** or **Rule defaults** with unsaved settings opens a discard confirmation.
+Experimental Autodetect was removed. [Autodetect retrospective](docs/AUTODETECT-RETROSPECTIVE.md).
 
 For an existing scope, theme, separator level, and supported scope-switch changes save immediately. Editing the address or changing between website and path scope still requires a save action. **Save settings** saves the scope and theme without changing an existing rule's enabled state. A new rule saved this way starts disabled. In the popup, switching a saved section to **Entire website** and saving replaces that section with the website rule.
 

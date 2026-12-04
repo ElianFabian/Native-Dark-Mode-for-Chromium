@@ -1,24 +1,7 @@
 import { regionalBaseForHost, regionalDomain } from './domains.js';
 import { iconCdnPolicy } from './cdn-icon-resource.js';
-import { pageLooksLight } from './autodetect.js';
-import { autodetectCacheKey, autodetectSessionView } from './autodetect-view.js';
 
 export const CUSTOM_PRESETS = ['soft', 'contrast', 'chromium'];
-
-const millisecondsPerHour = 60 * 60 * 1000;
-const autodetectCacheHours = [24, 48, 168, 336, 720, 4320, 8760];
-
-function validAutodetectDecision(entry, now, cacheHours) {
-  if (entry?.decision === 'apply' || entry?.decision === 'skip') return true;
-  if (entry?.decision !== 'light') return false;
-  const detectedAt = entry.detectedAt ?? entry.expiresAt - 24 * millisecondsPerHour;
-  return validAutodetectTime(detectedAt, now, cacheHours);
-}
-
-function validAutodetectTime(detectedAt, now, cacheHours) {
-  return Number.isFinite(detectedAt) && detectedAt > 0 && detectedAt <= now &&
-    now - detectedAt < cacheHours * millisecondsPerHour;
-}
 
 export function isExtensionStore(address) {
   try {
@@ -220,29 +203,11 @@ export function normalizeRuleDefaults(input = {}) {
     emphasizeSeparators: isSeparatorEmphasis(source.emphasizeSeparators) ? source.emphasizeSeparators : false, domains };
 }
 
-export function normalizeAutodetect(input) {
-  return { enabled: input?.enabled === true,
-    preset: CUSTOM_PRESETS.includes(input?.preset) ? input.preset : 'native',
-    emphasizeSeparators: isSeparatorEmphasis(input?.emphasizeSeparators) ? input.emphasizeSeparators : false,
-    ...(input?.attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
-    cacheHours: autodetectCacheHours.includes(input?.cacheHours) ? input.cacheHours : 24 };
-}
-
-export function selectWebsiteTheme(rule, paused, settings, address) {
-  if (settings.enabled) {
-    const view = autodetectSessionView(address);
-    return { ...settings, preset: settings.preset === 'native' ? undefined : settings.preset,
-      autodetectUrl: view ?? autodetectCacheKey(address) ?? address, ...(view ? { watchFragmentViews: true } : {}) };
-  }
-  return paused || rule?.enabled === false ? undefined : rule;
-}
-
 export class RuleManager {
   constructor(api, controller) {
     this.api = api;
     this.controller = controller;
     this.mutations = Promise.resolve();
-    this.autodetectCacheRevision = 0;
   }
 
   async list() {
@@ -295,158 +260,28 @@ export class RuleManager {
     return this.enqueueMutation(() => this.api.storage.local.set({ ruleDefaults: normalizeRuleDefaults(value) }));
   }
 
-  async ruleActivation() {
-    const { rulesPaused, autodetect } = await this.api.storage.local.get(['rulesPaused', 'autodetect']);
-    return { rulesPaused: rulesPaused === true, autodetect: normalizeAutodetect(autodetect) };
+  async rulesPaused() {
+    return (await this.api.storage.local.get('rulesPaused')).rulesPaused === true;
   }
 
   setRulesPaused(rulesPaused) {
-    return this.enqueueMutation(async () => {
-      if (!(await this.autodetectSettings()).enabled) await this.api.storage.local.set({ rulesPaused });
-    });
-  }
-
-  async autodetectSettings() {
-    return normalizeAutodetect((await this.api.storage.local.get('autodetect')).autodetect);
-  }
-
-  saveAutodetect(value) {
-    return this.enqueueMutation(async () => this.writeAutodetect(await this.autodetectSettings(), normalizeAutodetect(value)));
-  }
-
-  setAutodetectEnabled(enabled) {
-    return this.enqueueMutation(async () => {
-      const previous = await this.autodetectSettings();
-      return this.writeAutodetect(previous, { ...previous, enabled });
-    });
-  }
-
-  async writeAutodetect(previous, autodetect) {
-    const pausedRules = autodetect.enabled && !previous.enabled;
-    await this.api.storage.local.set({ autodetect });
-    return { autodetect, pausedRules };
-  }
-
-  async autodetectCacheSnapshot(includeViews = true) {
-    const [{ autodetectCache }, { cacheHours }, tabCaches] = await Promise.all([
-      this.api.storage.local.get('autodetectCache'), this.autodetectSettings(), includeViews ? this.viewCaches() : {}
-    ]);
-    const now = Date.now();
-    const entries = Object.entries(autodetectCache ?? {});
-    const cache = Object.fromEntries(entries.filter(([address, entry]) =>
-      autodetectCacheKey(address) === address && validAutodetectDecision(entry, now, cacheHours)));
-    const views = Object.values(tabCaches);
-    for (const tabViews of views) {
-      for (const [address, detectedAt] of Object.entries(tabViews)) {
-        if (validAutodetectTime(detectedAt, now, cacheHours) && detectedAt > (cache[address]?.detectedAt ?? 0)) {
-          cache[address] = { decision: 'light', detectedAt, temporary: true };
-        }
-      }
-    }
-    return { cache, canClear: entries.length > 0 || views.length > 0 };
-  }
-
-  async listAutodetectCache() {
-    return (await this.autodetectCacheSnapshot(false)).cache;
-  }
-
-  async viewCaches() {
-    return Object.fromEntries(Object.entries(await this.api.storage.session.get(null))
-      .filter(([key]) => key.startsWith('autodetectViews:')));
-  }
-
-  async cachedAutodetectDecision(tab, settings) {
-    const key = !tab.incognito && autodetectCacheKey(tab.url);
-    if (!key) return this.cachedViewDecision(tab, settings.cacheHours);
-    const { autodetectCache } = await this.api.storage.local.get('autodetectCache');
-    const entry = autodetectCache?.[key];
-    return validAutodetectDecision(entry, Date.now(), settings.cacheHours) ? entry.decision : undefined;
-  }
-
-  async cachedViewDecision(tab, cacheHours) {
-    const view = !tab.incognito && autodetectSessionView(tab.url);
-    if (!view || !Number.isInteger(tab.id)) return undefined;
-    const key = `autodetectViews:${tab.id}`;
-    const values = await this.api.storage.session.get(key);
-    return validAutodetectTime(values[key]?.[view], Date.now(), cacheHours) ? 'light' : undefined;
-  }
-
-  rememberViewDecision(tabId, view, revision, cacheHours) {
-    return this.enqueueMutation(async () => {
-      if (revision !== this.autodetectCacheRevision) return;
-      const key = `autodetectViews:${tabId}`;
-      const values = await this.api.storage.session.get(key);
-      const now = Date.now();
-      const recent = Object.entries(values[key] ?? {}).filter(([address, timestamp]) =>
-        address !== view && validAutodetectTime(timestamp, now, cacheHours)).slice(-15);
-      await this.api.storage.session.set({ [key]: Object.fromEntries([...recent, [view, now]]) });
-    });
+    return this.enqueueMutation(() => this.api.storage.local.set({ rulesPaused }));
   }
 
   async rendererConfiguration(tab) {
-    this.rendererConfigurationRead ??= this.api.storage.local.get([
-      'rules', 'rulesPaused', 'autodetect', 'autodetectCache'
-    ]).then(({ rules, rulesPaused, autodetect, autodetectCache }) => ({
-      rules: this.normalizeStoredRules(rules ?? []), paused: rulesPaused === true,
-      settings: normalizeAutodetect(autodetect), autodetectCache
-    })).catch(error => {
-      this.invalidateRendererConfiguration();
-      throw error;
-    });
-    const { rules, paused, settings, autodetectCache } = await this.rendererConfigurationRead;
-    const key = settings.enabled && !tab.incognito && autodetectCacheKey(tab.url);
-    const entry = key && autodetectCache?.[key];
-    const cached = validAutodetectDecision(entry, Date.now(), settings.cacheHours) ? entry.decision : undefined;
-    return { rule: matchingRule(rules, tab.url ?? ''), paused, settings,
-      cached: cached ?? (settings.enabled ? await this.cachedViewDecision(tab, settings.cacheHours) : undefined) };
+    this.rendererConfigurationRead ??= this.api.storage.local.get(['rules', 'rulesPaused'])
+      .then(({ rules, rulesPaused }) => ({
+        rules: this.normalizeStoredRules(rules ?? []), paused: rulesPaused === true
+      })).catch(error => {
+        this.invalidateRendererConfiguration();
+        throw error;
+      });
+    const { rules, paused } = await this.rendererConfigurationRead;
+    return { rule: matchingRule(rules, tab.url ?? ''), paused };
   }
 
   invalidateRendererConfiguration() {
     this.rendererConfigurationRead = undefined;
-  }
-
-  clearAutodetectCache() {
-    return this.enqueueMutation(async () => {
-      await this.api.storage.local.set({ autodetectCache: {} });
-      const viewKeys = Object.keys(await this.viewCaches());
-      if (viewKeys.length) await this.api.storage.session.remove(viewKeys);
-      this.autodetectCacheRevision++;
-    });
-  }
-
-  updateAutodetectCache(address, decision, revision = this.autodetectCacheRevision) {
-    return this.enqueueMutation(async () => {
-      const cache = await this.listAutodetectCache();
-      const key = autodetectCacheKey(address);
-      if (!key) return cache;
-      if (decision === 'light' && revision === this.autodetectCacheRevision && !cache[key]) {
-        cache[key] = { decision, detectedAt: Date.now() };
-      } else if (cache[key] && decision === 'forget') {
-        delete cache[key];
-      } else return cache;
-      await this.api.storage.local.set({ autodetectCache: cache });
-      return cache;
-    });
-  }
-
-  async forgetAutodetectCacheEntry(address) {
-    if (autodetectCacheKey(address)) {
-      await this.updateAutodetectCache(address, 'forget');
-    } else if (typeof address === 'string') {
-      await this.enqueueMutation(async () => {
-        const remaining = {}, emptyKeys = [];
-        for (const [key, views] of Object.entries(await this.viewCaches())) {
-          if (!Object.hasOwn(views, address)) continue;
-          delete views[address];
-          if (Object.keys(views).length) remaining[key] = views;
-          else emptyKeys.push(key);
-        }
-        if (Object.keys(remaining).length) await this.api.storage.session.set(remaining);
-        if (emptyKeys.length) await this.api.storage.session.remove(emptyKeys);
-        this.autodetectCacheRevision++;
-      });
-    }
-    return this.autodetectCacheSnapshot();
   }
 
   save(input, replacedSectionId) {
@@ -528,8 +363,7 @@ export class RuleManager {
     const origin = iconCdnOrigin(value);
     if (!origin) return;
     return this.enqueueMutation(async () => {
-      const { rulesPaused, autodetect } = await this.ruleActivation();
-      if (rulesPaused || autodetect.enabled) return;
+      if (await this.rulesPaused()) return;
       const rules = await this.list();
       const { url, pendingUrl } = await this.api.tabs.get(tabId);
       if (url !== address || (pendingUrl && pendingUrl !== url) || new URL(url).origin === origin) return;
@@ -602,54 +436,16 @@ export class RuleManager {
     });
   }
 
-  apply(tabId, resume = false, { loading = false, restored = false } = {}) {
+  apply(tabId, resume = false, { restored = false } = {}) {
     return this.controller.reconcile(tabId, async () => {
       const tab = await this.api.tabs.get(tabId);
       if (isExtensionStore(tab.pendingUrl ?? tab.url)) return undefined;
-      const [rules, { rulesPaused, autodetect: settings }] = await Promise.all([this.list(), this.ruleActivation()]);
-      const theme = selectWebsiteTheme(matchingRule(rules, tab.url ?? ''), rulesPaused, settings, tab.url);
-      if (!theme) return undefined;
-      const policy = iconCdnPolicy(theme, tab.url);
-      const resolved = policy && policy.origin !== theme.iconCdnOrigin ? { ...theme, iconCdnOrigin: policy.origin } : theme;
-      if (!settings.enabled) return restored ? { ...resolved, immediate: true } : resolved;
-      if ((tab.pendingUrl && tab.pendingUrl !== tab.url) || !/^https?:\/\//i.test(tab.url ?? '')) return undefined;
-      const cached = await this.cachedAutodetectDecision(tab, settings);
-      if (cached === 'skip') return undefined;
-      if (!cached && (loading || tab.pendingUrl)) return undefined;
-      const automatic = cached || restored ? { ...resolved, immediate: true } : resolved;
-      if (cached) return automatic;
-      const key = !tab.incognito && autodetectCacheKey(tab.url);
-      const view = !tab.incognito && autodetectSessionView(tab.url);
-      return { ...automatic, probe: async () => {
-          const revision = this.autodetectCacheRevision;
-          try {
-            const [sample] = await this.api.scripting.executeScript({
-              target: { tabId }, injectImmediately: true, func: pageLooksLight, args: [tab.url]
-            });
-            if (sample?.result !== true) return false;
-            const current = await this.api.tabs.get(tabId);
-            if (current.url !== tab.url || current.pendingUrl) return false;
-            if (current.status !== 'complete') {
-              // A subframe can mark the tab as loading after the main document
-              // completes. Confirm the top document has not been replaced.
-              const [top] = await this.api.scripting.executeScript({
-                target: { tabId, frameIds: [0] }, injectImmediately: true, args: [tab.url],
-                func: address => location.href === address && document.readyState === 'complete'
-              });
-              if (!sample.documentId || top?.documentId !== sample.documentId || top.result !== true) return false;
-            }
-            const latest = await this.autodetectSettings();
-            if (!latest.enabled || latest.preset !== settings.preset ||
-              latest.emphasizeSeparators !== settings.emphasizeSeparators ||
-              (resolved.preset === 'chromium' && latest.attenuateIntenseBackgrounds !== settings.attenuateIntenseBackgrounds)) return false;
-            if (!key) {
-              if (view) await this.rememberViewDecision(tabId, view, revision, latest.cacheHours).catch(() => {});
-              return true;
-            }
-            const updated = await this.updateAutodetectCache(key, 'light', revision).catch(() => ({}));
-            return updated[key]?.decision !== 'skip';
-          } catch { return false; }
-        } };
+      const [rules, paused] = await Promise.all([this.list(), this.rulesPaused()]);
+      const rule = matchingRule(rules, tab.url ?? '');
+      if (paused || !rule?.enabled) return undefined;
+      const policy = iconCdnPolicy(rule, tab.url);
+      const resolved = policy && policy.origin !== rule.iconCdnOrigin ? { ...rule, iconCdnOrigin: policy.origin } : rule;
+      return restored ? { ...resolved, immediate: true } : resolved;
     }, !resume);
   }
 

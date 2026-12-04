@@ -230,7 +230,7 @@ header label { min-width: min(190px, 100%); max-width: 100%; margin: 0; }
 .trash-count:empty, #trash-status:empty { display: none; }
 #empty-trash { background: transparent; color: var(--danger); border-color: var(--danger); }
 #empty-trash:enabled:hover { background: var(--danger-bg); }
-#import-preview, #rule-defaults, #autodetect, #confirm-clear-autodetect-cache, #discard-settings-dialog {
+#import-preview, #rule-defaults, #discard-settings-dialog {
   box-sizing: border-box;
   width: min(32rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
@@ -241,15 +241,15 @@ header label { min-width: min(190px, 100%); max-width: 100%; margin: 0; }
   border-radius: .75rem;
   overflow-wrap: anywhere;
 }
-:is(#import-preview, #rule-defaults, #autodetect, #confirm-clear-autodetect-cache, #discard-settings-dialog)::backdrop { background: rgb(0 0 0 / .55); }
-:is(#import-preview, #rule-defaults, #autodetect, #confirm-clear-autodetect-cache, #discard-settings-dialog) h2 { margin-block-start: 0; }
-:is(#rule-defaults-status, #autodetect-status):empty { display: none; }
+:is(#import-preview, #rule-defaults, #discard-settings-dialog)::backdrop { background: rgb(0 0 0 / .55); }
+:is(#import-preview, #rule-defaults, #discard-settings-dialog) h2 { margin-block-start: 0; }
+#rule-defaults-status:empty { display: none; }
 #rule-defaults .default-domain-options { margin-block-start: .5rem; }
 #rule-defaults .default-domain-options label { min-block-size: 2rem; margin: 0; }
 :is(#default-scope, #default-preset) .choices { position: relative; }
 :is(#default-scope, #default-preset) .choices .has-tooltip { position: static; }
 :is(#default-scope, #default-preset) .choices .tooltip { inset-block-start: auto; }
-#cancel-rule-defaults, #cancel-autodetect { background: var(--secondary); color: var(--text); }
+#cancel-rule-defaults { background: var(--secondary); color: var(--text); }
 #import-removals {
   max-block-size: min(10rem, 30dvh);
   overflow-y: auto;
@@ -335,22 +335,7 @@ header label { min-width: min(190px, 100%); max-width: 100%; margin: 0; }
   #rules .rule { transition: none; }
 }
 .rule-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-.rule-actions button, :where(#autodetect-cache-list) .rule-remove { width: auto; min-height: 34px; padding: 5px 12px; margin: 0; border: 1px solid var(--border); }
-#autodetect-cache { margin-block-start: .75rem; }
-#autodetect-cache summary { cursor: pointer; font-weight: 650; }
-#autodetect-cache-status:empty { display: none; }
-#autodetect-attenuation .toggle-switch:disabled + span { opacity: .55; }
-.autodetect-cache-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; margin-block: .8rem; }
-.autodetect-cache-controls > div { flex: 1 1 14rem; min-inline-size: 0; }
-#search-autodetect-cache { box-sizing: border-box; width: 100%; padding: .6rem .7rem; font: inherit; color: var(--text); background: var(--page); border: 1px solid var(--border); border-radius: .5rem; }
-#clear-autodetect-cache { width: auto; max-width: 100%; margin: 0; background: transparent; }
-#autodetect-cache-list .rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .4rem .75rem; }
-#autodetect-cache-list .rule-remove { max-inline-size: min(16ch, 45vw); }
-#search-autodetect-cache, #clear-autodetect-cache { min-block-size: 2.75rem; }
-#autodetect-cache-hours { margin-block-start: .4rem; }
-#clear-autodetect-cache, #confirm-clear-autodetect-cache button[value="clear"] { color: var(--danger); border-color: var(--danger); }
-#clear-autodetect-cache:enabled:hover, #confirm-clear-autodetect-cache button[value="clear"] { background: var(--danger-bg); }
-#confirm-clear-autodetect-cache button[value="cancel"] { background: var(--secondary); color: var(--text); }
+.rule-actions button { width: auto; min-height: 34px; padding: 5px 12px; margin: 0; border: 1px solid var(--border); }
 #discard-settings-dialog button[value="discard"] { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
 .rule-toggle { display: inline-grid; }
 .rule-toggle > span, .rule-toggle::after { grid-area: 1 / 1; }

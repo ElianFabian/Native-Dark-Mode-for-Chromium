@@ -6,15 +6,38 @@
 <style>
   body { margin: 0; height: 100vh; background: #444; color: #202124; font: 16px system-ui, sans-serif; }
   .picture { position: fixed; inset: 0; background: center / cover no-repeat url(autodetect-image-hero.svg); pointer-events: auto; }
+  .picture-strip { position: fixed; inset: 0 0 auto; height: 284px; background: linear-gradient(#101528, transparent); }
   .sidebar { position: relative; width: 256px; padding: 20px; box-sizing: border-box; color: white; }
-  .panel { position: absolute; inset: 64px 56px 16px 256px; overflow: auto; border-radius: 16px;
+  .panel { position: absolute; inset: 64px 56px 16px 256px; overflow: auto; scrollbar-width: none; border-radius: 16px;
     background: rgb(255 255 255 / 80%); }
   main { margin-right: 16px; }
   .row { box-sizing: border-box; height: 40px; padding: 8px 20px; background: rgb(0 0 0 / 9%); }
+  .contrast-row { display: flex; gap: 16px; }
+  .contrast-row .fixed-ink { color: #202124; -webkit-text-fill-color: #202124; }
+  .contrast-row .current-ink { color: #202124; -webkit-text-fill-color: currentColor; }
+  .contrast-row .transparent-ink { -webkit-text-fill-color: transparent; }
+  .contrast-row .badge { padding: 0 6px; border-radius: 4px; background: #e6e9ed; color: #454b52; }
   [data-paint="dark"] .panel { background: rgb(18 18 18 / 80%); color: white; }
   [data-paint="weak"] .panel { background: rgb(255 255 255 / 45%); }
   [data-paint="heavy"] .row { background: rgb(0 0 0 / 38%); color: white; }
   [data-paint="small"] .panel { right: auto; width: 30vw; }
+  :is([data-paint="sparse"], [data-paint="sparse-dark"], [data-paint="sparse-bar"]) main { box-sizing: border-box; height: 144px; }
+  [data-paint="sparse-dark"] main { background: #171717; color: white; }
+  .bar { position: relative; top: 52px; height: 48px; background: rgb(241 243 244 / 87%); }
+  :is([data-paint="empty"], [data-paint="empty-dark"]) main {
+    margin: 0; height: 963px; pointer-events: none;
+  }
+  [data-paint="empty-dark"] main { background: #171717; }
+  [data-paint^="sub"] main { margin: 0; height: 963px; }
+  .subscriptions { height: 100%; }
+  [data-paint="sub-dark"] .subscriptions:last-child:not(:has(.subscriptions)) {
+    background: rgb(18 18 18 / 80%); color: white;
+  }
+  :is([data-paint="detail"], [data-paint="detail-dark"]) main {
+    margin-top: 88px; height: 1074px; background: rgb(255 255 255 / 95%);
+  }
+  .message { margin-left: 24px; width: min(1230px, 85%); height: 1050px; background: rgb(255 255 255 / 95%); }
+  [data-paint="detail-dark"] .message { background: #171717; color: white; }
 </style>
 </head>
 <body>
@@ -24,15 +47,46 @@
   <main aria-label="Example list"></main>
 </div>
 <script>
-  const paint = new URLSearchParams(location.search).get('paint');
-  if (paint) document.body.dataset.paint = paint;
+  const fixedPaint = new URLSearchParams(location.search).get('paint');
   const main = document.querySelector('main');
-  for (let index = 1; index <= 54; index++) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    row.textContent = 'Example entry ' + index;
-    main.append(row);
+  const strip = document.createElement('div');
+  strip.className = 'picture-strip';
+  document.querySelector('.picture').after(strip);
+  function render() {
+    const paint = fixedPaint ?? (location.hash.slice(1) || 'light');
+    document.body.dataset.paint = paint;
+    strip.hidden = paint !== 'sparse-bar' && !paint.startsWith('sub');
+    main.replaceChildren();
+    if (paint === 'sparse-bar') addContent('bar', 'List controls');
+    if (paint.startsWith('detail')) addContent('message', 'Example message');
+    if (paint.startsWith('sub')) {
+      let section = main;
+      const wrappers = paint === 'sub-shallow' ? 1 : 16;
+      for (let index = 0; index < wrappers; index++) {
+        const content = document.createElement('div');
+        content.className = 'subscriptions';
+        section.append(content);
+        section = content;
+      }
+      section.textContent = 'Example subscriptions';
+    }
+    const rows = /^(sparse-bar|empty|detail|sub)/.test(paint) ? 0 : paint.startsWith('sparse') ? 3 : 54;
+    for (let index = 1; index <= rows; index++) addContent('row', 'Example entry ' + index);
+    if (paint === 'contrast-labels') {
+      const row = main.firstElementChild;
+      row.classList.add('contrast-row');
+      row.innerHTML = '<span class="fixed-ink">Example sender</span><span class="badge">Inbox</span>' +
+        '<span class="current-ink">Example subject</span><span class="transparent-ink">Hidden ink</span>';
+    }
   }
+  function addContent(className, label) {
+    const element = document.createElement('div');
+    element.className = className;
+    element.textContent = label;
+    main.append(element);
+  }
+  render();
+  if (!fixedPaint) addEventListener('hashchange', render);
 </script>
 </body>
 </html>

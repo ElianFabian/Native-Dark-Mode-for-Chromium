@@ -6,7 +6,7 @@
 
 Usa el modo oscuro integrado en Chromium en las webs y secciones que elijas. Guarda una regla una vez y la extensión la aplicará cuando vuelvas.
 
-La **versión 0.15.2** mejora Autodetect en bandejas translúcidas, reduce los destellos al alternar entre vistas conocidas y reutiliza las detecciones en caché para las URL terminadas en un fragmento vacío. [Notas de la versión en inglés](docs/RELEASE-0.15.2.md)
+La **versión 0.16.0** añade atenuación global de imágenes con un nivel ajustable, retira el modo experimental Autodetect y muestra el estado de la regla junto al título del popup. [Notas de la versión en inglés](docs/RELEASE-0.16.0.md)
 
 Este proyecto se desarrolló con la ayuda de IA mediante OpenAI Codex.
 
@@ -65,19 +65,15 @@ En tiendas de extensiones protegidas, páginas internas del navegador o de exten
 
 En **Nativo simulado**, activa **Atenuar fondos intensos** debajo de las opciones de tema del panel o del gestor de reglas para suavizar fondos grandes de colores vivos. El ajuste viene desactivado. Puedes activarlo para reglas nuevas en **Valores predeterminados**, y las copias de seguridad lo conservan.
 
+Usa **Atenuar imágenes** en la parte superior del panel para reducir el brillo de las imágenes grandes de todos los sitios. El deslizador permite atenuarlas entre un 5 % y un 90 %, con un valor inicial del 35 %. El panel recuerda un solo estado y nivel para todos los sitios, también en las páginas que ya tienen su propio tema oscuro.
+
 En el gestor de reglas, abre **Valores predeterminados** para elegir el tema, el nivel de separadores, el alcance y las opciones de dominio de las reglas nuevas. Web completa y Ruta guardan sus opciones de dominio por separado. En Ruta también puedes elegir si se incluyen las subrutas. Las reglas guardadas conservan sus ajustes. Las opciones de dominio base y dominios regionales se aplican cuando la dirección las admite.
 
 Usa **Pausar todas las reglas** junto a **Webs y secciones guardadas** para suspender los temas guardados. **Reanudar reglas** vuelve a aplicar las reglas activadas. Cada regla conserva su estado. La pausa se guarda en este perfil del navegador y queda fuera de las exportaciones.
 
-Usa el interruptor **Autodetect** junto al título del panel para activar o desactivar el modo automático. En el gestor de reglas, abre **Autodetect** para elegir el tema y el nivel de separadores de las páginas con apariencia clara. Autodetect viene desactivado y aplica temas sin guardar reglas. Los temas personalizados usan el nivel de separadores elegido. Nativo conserva esa elección para cuando vuelvas a un tema personalizado. Autodetect también tiene su propio interruptor **Atenuar fondos intensos** que solo se habilita con Nativo simulado. Está desactivado por defecto. Estas preferencias se guardan en el dispositivo.
+El popup muestra el estado de la regla junto al título. Una regla activa muestra `on` en el icono de la extensión. Si cierras **Valores predeterminados de las reglas** con cambios pendientes, se pide confirmación.
 
-Cuando Autodetect aplica un tema, el icono muestra `auto` y el popup indica el tema aplicado. Una regla guardada activa muestra `on`. El popup también avisa cuando las reglas guardadas están en pausa.
-
-Mientras Autodetect está activo, se pausan temporalmente todas las reglas guardadas, incluidas las exclusiones, y el botón de pausa manual queda desactivado. Al desactivar Autodetect, las reglas vuelven a regirse por el estado anterior de pausa o reanudación manual.
-
-En **Gestionar reglas → Autodetect** puedes elegir una **Duración de la caché** de 24 horas a un año. El valor predeterminado es 24 horas. Las páginas claras en caché pueden empezar a oscurecerse durante la carga. Busca por dominio o ruta y usa **Eliminar** para volver a evaluar una dirección en la próxima visita. **Limpiar caché** pide confirmación para borrar todas las entradas, incluidas las decisiones manuales guardadas por versiones anteriores. Los parámetros forman parte de la dirección que se guarda en la caché local. Las vistas con fragmentos compatibles, como una lista y el detalle de sus elementos, recuerdan por separado la detección en la misma pestaña durante el tiempo de caché seleccionado. El buscador muestra estas vistas temporales por separado y omite los identificadores de los elementos. Las pestañas de incógnito prescinden de ambas cachés y las copias de seguridad las omiten.
-
-Al cerrar **Autodetect** o **Valores predeterminados de las reglas** con cambios pendientes, aparece una confirmación para descartarlos.
+El modo experimental Autodetect se retiró. [Problemas observados y decisiones (en inglés)](docs/AUTODETECT-RETROSPECTIVE.md).
 
 En un alcance existente, el tema, el nivel de separadores y los cambios de interruptores compatibles se guardan al instante. Editar la dirección o cambiar entre web y ruta sigue requiriendo guardar. **Guardar ajustes** guarda el alcance y el tema elegidos, y conserva el estado de la regla si ya existe. Una regla nueva guardada así queda desactivada. En el popup, si cambias una sección guardada a **Web completa** y guardas, la regla del sitio sustituye a la de esa sección.
 

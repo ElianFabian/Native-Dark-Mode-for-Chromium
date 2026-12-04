@@ -16,20 +16,46 @@
   <a href="#inbox">List</a>
   <a href="#inbox/ABcdefghijklmnop1">First entry</a>
   <a href="#inbox/OtherMessageId987">Second entry</a>
+  <a href="#drafts">Delayed list</a>
   <a href="#settings">Dark settings</a>
 </nav>
 <main><h1></h1></main>
 <script>
   function showView() {
-    const view = location.hash === '#settings' ? 'settings' : location.hash.includes('/') ? 'entry' : 'inbox';
+    const delayed = location.hash === '#drafts';
+    const view = delayed || location.hash === '#settings' ? 'settings' : location.hash.includes('/') ? 'entry' : 'inbox';
     document.body.dataset.view = view;
     const main = document.createElement('main');
     const title = document.createElement('h1');
     title.textContent = { inbox: 'List', entry: 'Entry details', settings: 'Settings' }[view];
     main.append(title);
     document.querySelector('main').replaceWith(main);
+    if (delayed) setTimeout(() => {
+      if (location.hash !== '#drafts') return;
+      document.body.dataset.view = 'drafts';
+      title.textContent = 'Delayed list';
+    }, 350);
   }
   addEventListener('hashchange', showView);
+  // Synthetic tab-resume case: replace the panel in the app's first frame
+  // after activation and measure the paint in a later callback of that frame.
+  window.sampleNextTabActivation = () => {
+    window.activationFrames = [];
+    document.addEventListener('visibilitychange', function onVisible() {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', onVisible);
+      requestAnimationFrame(() => {
+        const main = document.createElement('main');
+        main.textContent = 'Refreshed entries';
+        document.querySelector('main').replaceWith(main);
+      });
+      requestAnimationFrame(function sample() {
+        const panel = document.querySelector('main');
+        activationFrames.push([document.visibilityState, getComputedStyle(panel).backgroundColor]);
+        if (activationFrames.length < 6) requestAnimationFrame(sample);
+      });
+    });
+  };
   showView();
 </script>
 </body>

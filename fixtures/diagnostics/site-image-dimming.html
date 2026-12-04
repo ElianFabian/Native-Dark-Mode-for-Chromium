@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-fixture-ready="yes">
+<head>
+<meta charset="utf-8">
+<title>Site image dimming</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 24px; background: #202124; color: #eee; font: 16px system-ui; }
+  section { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+  img { border-radius: 12px; }
+  #filtered { filter: grayscale(.2); }
+</style>
+</head>
+<body>
+<h1>Image results</h1>
+<section>
+  <img id="photo" width="240" height="180" alt="Example result" src="site-image-dimming.svg">
+  <img id="filtered" width="240" height="180" alt="Filtered result" src="site-image-dimming.svg">
+  <img id="icon" width="24" height="24" alt="Site icon" src="site-image-dimming.svg">
+</section>
+</body>
+</html>

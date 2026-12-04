@@ -54,11 +54,19 @@
     <div class="popup-site-heading">
       <div class="popup-title-row">
         <h1 data-i18n="title">Native Dark Mode</h1>
-        <label class="popup-autodetect">
-          <input id="popup-autodetect" class="toggle-switch" type="checkbox" role="switch" aria-describedby="popup-autodetect-help" disabled>
-          <span data-i18n="autodetect">Autodetect</span>
+        <span id="popup-rule-state" role="status" hidden></span>
+      </div>
+      <div class="popup-image-dimming-row">
+        <label class="popup-image-dimming">
+          <input id="popup-dim-images" class="toggle-switch" type="checkbox" role="switch" aria-describedby="popup-dim-images-help" disabled>
+          <span data-i18n="dimSiteImages">Dim images</span>
         </label>
-        <span id="popup-autodetect-help" class="visually-hidden" data-i18n="autodetectHelp">Apply the selected theme to clearly light pages with no rule or a paused rule.</span>
+        <span id="popup-dim-images-help" class="visually-hidden" data-i18n="dimSiteImagesHelp">Reduce the brightness of large images on all websites.</span>
+        <div id="popup-image-dimming-level" hidden>
+          <label for="popup-dim-images-amount" class="visually-hidden" data-i18n="dimSiteImagesAmount">Dimming level</label>
+          <input id="popup-dim-images-amount" type="range" min="5" max="90" step="5" value="35">
+          <output id="popup-dim-images-value" for="popup-dim-images-amount" aria-hidden="true">35%</output>
+        </div>
       </div>
       <div class="popup-site-row">
         <div id="site" class="has-tooltip">
@@ -67,9 +75,7 @@
           <span id="site-tooltip" class="tooltip" role="tooltip"></span>
           <span id="site-measure" aria-hidden="true"></span>
         </div>
-        <span id="popup-rule-state" role="status" hidden></span>
       </div>
-      <div role="status"><span id="popup-autodetect-state"></span></div>
       <div role="status"><span id="popup-rules-paused"></span></div>
     </div>
     <button id="manage" type="button" class="opens-tab"><span data-i18n="manageRules">Manage rules</span><span class="external-link-icon" aria-hidden="true"></span></button>
