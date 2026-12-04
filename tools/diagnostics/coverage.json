@@ -1,5 +1,19 @@
 [
   {
+    "id": "intense-repeating-banner",
+    "symptom": "An intense repeating texture stays bright across a wide banner",
+    "status": "partial",
+    "cases": ["booth-repeating-banner"],
+    "evidence": "The public BOOTH banner is a wide semantic section with a transparent fill and an intrinsic 11x11 opaque yellow PNG repeated in both axes. Isolated Windows Chrome confirmed multiplication with Dim intense backgrounds on and exact restoration on the same document. The checked-in tile retains public bytes and the local reduction checks stripe pixels, foreground paint, compact repeats and non-repeating backgrounds."
+  },
+  {
+    "id": "pale-card-subtle-gradient-tint",
+    "symptom": "A pale card gradient stays white around a subtle colored tint",
+    "status": "partial",
+    "cases": ["voicechanger-accent-gradient"],
+    "evidence": "On the public Voicechanger article the card has a transparent base, an amber OKLab stop at .12 alpha and opaque white Lab stops at 50% and 100%. Isolated Windows Chrome measured white regions in all three custom themes and RGB(27,27,27) in Native. The fixture retains the authored colors and strong-tint control and measures card and action pixels, label contrast, geometry and source restoration."
+  },
+  {
     "id": "apps-launcher-favorites",
     "symptom": "Colors look wrong in the apps launcher favorites panel",
     "status": "partial",
@@ -133,6 +147,13 @@
     "evidence": "The public sign-in has an opaque white role=dialog and a same-origin 1x400 opaque PNG repeated horizontally. Its pixels are #fefefe or #ffffff. Before repair, Brave measured #121212 for the Simulated Native CSS fill and #fefefe on screen. The local fixture retains that asset and equivalent dialog semantics with reduced contents, and includes a separate same-size PNG with a colored stripe."
   },
   {
+    "id": "palette-login-canvas-seams",
+    "symptom": "A login canvas has a horizontal stripe and a different-colored gutter in palette themes",
+    "status": "partial",
+    "cases": ["primeit-intranet-canvas"],
+    "evidence": "The public sign-in has a transparent root, a green 90% body, and a 30% opacity overlay using a centered 40x100 PNG repeated horizontally over matching gray. Before repair the palette root prevented body background propagation and the unchanged PNG remained pale over the recolored overlay fill. The fixture retains both original PNG assets and measures across both seams at Off and Maximum, with painted-root and nonredundant-overlay controls."
+  },
+  {
     "id": "large-saturated-login-canvas",
     "symptom": "A saturated body background fills the login canvas beyond its layout box",
     "status": "partial",
@@ -261,9 +282,9 @@
   {
     "id": "reported-wordmark-hero-badge",
     "symptom": "Reported AliExpress wordmark loses separation",
-    "status": "pending",
-    "cases": ["reported-paint-followups"],
-    "evidence": "AliExpress external mixed-color background on a 156x40 anchor. This record has no asserted pass."
+    "status": "partial",
+    "cases": ["reported-paint-followups", "aliexpress-wordmark"],
+    "evidence": "The public AliExpress home link paints a 624x160 image at 156x40 CSS pixels and clips an indented inline label. Windows Chrome measured the near-black lettering against a recolored RGB(18,18,18) header and observed the repaired image at the same size, with no filter and the same indent. The cross-origin fixture retains the original WebP and checks decoded alpha, yellow-channel tolerance, letter and screenshot pixels, and unchanged visible-label/CORS-denied controls."
   },
   {
     "id": "compact-label-surface-separation",

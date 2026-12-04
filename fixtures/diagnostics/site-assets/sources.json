@@ -568,6 +568,14 @@
     "retrieved": "2026-11-28"
   },
   {
+    "file": "booth-yellow-stripe.png",
+    "url": "https://booth.pm/static-images/bg_yellow_stripe.png",
+    "bytes": 120,
+    "sha256": "73121e78c8db70cdaf9e86ec08325d2557d24f907f9cb24ac096b40ff0fe2cd6",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-12-04"
+  },
+  {
     "file": "primeit-intranet-overlay.png",
     "url": "https://intranet.primeit.pt/js/version2/jqueryui/css/custom-theme/images/ui-bg_flat_0_aaaaaa_40x100.png",
     "bytes": 180,

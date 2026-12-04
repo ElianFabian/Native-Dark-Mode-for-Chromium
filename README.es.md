@@ -6,7 +6,7 @@
 
 Usa el modo oscuro integrado en Chromium en las webs y secciones que elijas. Guarda una regla una vez y la extensión la aplicará cuando vuelvas.
 
-La **versión 0.16.1** corrige la pérdida de colores oscuros cuando componentes como el lanzador de aplicaciones de Google se actualizan después de abrirse. [Notas de la versión en inglés](docs/RELEASE-0.16.1.md)
+La **versión 0.16.2** mejora el contraste en fondos de inicio de sesión, tarjetas con degradados y logos que se muestran como imágenes. Nativo simulado también puede atenuar texturas repetidas compatibles. [Notas de la versión en inglés](docs/RELEASE-0.16.2.md)
 
 Este proyecto se desarrolló con la ayuda de IA mediante OpenAI Codex.
 
@@ -63,7 +63,7 @@ En tiendas de extensiones protegidas, páginas internas del navegador o de exten
 
 **Nativo simulado** suaviza los separadores decorativos claros de forma predeterminada. Usa **Resaltar separadores** para elegir Desactivado, Muy bajo, Bajo, Medio, Alto o Máximo. Los niveles superiores refuerzan los separadores, los bordes de tarjetas y los controles compactos de icono compatibles sin cambiar su tamaño. Los marcos de color uniformes compatibles conservan el color adaptado de Desactivado y refuerzan el trazo hacia dentro, manteniendo los colores de selección o estado y las sombras suaves originales. Desactivado no añade contornos opcionales, pero conserva los bordes normales del tema y sus correcciones de contraste. La regla comparte este nivel entre **Nativo simulado**, **Oscuro suave** y **Alto contraste** para la web o sección que cubre y lo incluye en las copias de seguridad.
 
-En **Nativo simulado**, activa **Atenuar fondos intensos** debajo de las opciones de tema del panel o del gestor de reglas para suavizar fondos grandes de colores vivos. El ajuste viene desactivado. Puedes activarlo para reglas nuevas en **Valores predeterminados**, y las copias de seguridad lo conservan.
+En **Nativo simulado**, activa **Atenuar fondos intensos** debajo de las opciones de tema del panel o del gestor de reglas para suavizar fondos grandes de colores vivos, incluidas las texturas repetidas compatibles. El ajuste viene desactivado. Puedes activarlo para reglas nuevas en **Valores predeterminados**, y las copias de seguridad lo conservan.
 
 Usa **Atenuar imágenes** en la parte superior del panel para reducir el brillo de las imágenes grandes de todos los sitios. El deslizador permite atenuarlas entre un 5 % y un 90 %, con un valor inicial del 35 %. El panel recuerda un solo estado y nivel para todos los sitios, también en las páginas que ya tienen su propio tema oscuro.
 

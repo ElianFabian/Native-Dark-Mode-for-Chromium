@@ -6,6 +6,7 @@
   const params = new URLSearchParams(location.search);
   document.documentElement.dataset.canvas = params.get('canvas') || 'body';
   document.documentElement.dataset.probe = params.get('probe') || '';
+  document.documentElement.dataset.overlay = params.get('overlay') || '';
 </script>
 <style>
   html { height:100%; }
@@ -15,8 +16,9 @@
   html[data-canvas="separate"] { background:#202020; }
   #scrim {
     position:absolute; inset:0; opacity:.3;
-    background:#aaa url(site-assets/primeit-intranet-overlay.png) repeat-x;
+    background:#aaa url(site-assets/primeit-intranet-overlay.png) repeat-x center;
   }
+  html[data-overlay="distinct"] #scrim { background-color:#353535; }
   #panel {
     position:fixed; inset:50% auto auto 50%; transform:translate(-50%,-50%);
     box-sizing:border-box; width:300px; min-height:247px; padding:16px;

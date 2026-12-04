@@ -324,6 +324,7 @@
       `:root:root { ${paletteProbe}: ${colors.base}; color-scheme: ${schemeOverride} !important; background-color: ${colors.base} !important; color: ${colors.text} !important; ${backdrop(colors.base)} !important; }`,
       `[${sampleMarker}~="source-scheme"] { color-scheme: normal; }`,
       `:root body { background-color: ${colors.surface} !important; ${backdrop(colors.surface)} !important; }`,
+      paint('propagated-body-canvas', 'background-color: transparent'),
       paint('surface', `background-color: ${colors.surface} !important; ${backdrop(colors.surface)}`),
       paint('raised', `background-color: ${colors.raised} !important; ${backdrop(colors.raised)}`),
       paint('accent-surface', `background-color: ${colors.accentSurface} !important; ${backdrop(colors.accentSurface)}`),
@@ -461,8 +462,10 @@
     const raised = trackRaisedLink(element, style);
     const original = switchingRenderer || raised ? originalTransitionColors(element, style) : style;
     const backgroundColor = original.backgroundColor ?? style.backgroundColor;
+    if (preserveWideGamutAction(element, style, backgroundColor)) return '';
     const foreground = element.closest('a[href]') ? 'link' : 'text';
     const roles = [foreground];
+    if (element === document.documentElement && palettePropagatesBodyCanvas()) roles.push('propagated-body-canvas');
     const imageLabel = (Array.prototype.some.call(element.childNodes, textNode) &&
       imageLabelPaint(element, style, preset === 'contrast' ? 7 : 4.5)) || flowImageLinkPaint(element, style);
     if (imageLabel) roles.push('image-label');
@@ -470,7 +473,7 @@
         (style.webkitTextFillColor !== style.color || element.style.getPropertyPriority('color') === 'important')) {
       roles.push(`${foreground}-fill`);
     }
-    const fillStrip = redundantDialogFillStrip(element, style);
+    const fillStrip = redundantDialogFillStrip(element, style) || redundantCanvasOverlayTile(element, style);
     const image = fillStrip ? 'none' : style.backgroundImage;
     const svgBackground = paleSvgBackground(image);
     if (!svgBackground && image.startsWith('url(') && isDecorativeBackground(element, style)) return 'decorative-background';
@@ -502,7 +505,7 @@
     if (fillStrip) paletteFades.set(element, 'none');
     else if (svgBackground) paletteFades.set(element, svgBackground.image);
     else if (!style.backgroundClip.includes('text')) {
-      const gradient = paletteGradient(image);
+      const gradient = neutralGradientWithTint(style, palettes[preset].surface) ?? paletteGradient(image);
       if (gradient === 'none') roles.push('gradient');
       else if (gradient) paletteFades.set(element, gradient);
     }
@@ -651,6 +654,7 @@
         color: destination.color ?? style.color, webkitTextFillColor: destination.webkitTextFillColor ?? style.webkitTextFillColor,
         backgroundColor: destination.backgroundColor ?? style.backgroundColor, backgroundImage: style.backgroundImage,
         backgroundBlendMode: style.backgroundBlendMode, backgroundRepeat: style.backgroundRepeat, maskImage: style.maskImage,
+        backgroundClip: style.backgroundClip,
         backgroundSize: style.backgroundSize, cursor: style.cursor,
         // Backdrop projection must classify a cached parent exactly as when it
         // was inspected directly, including raised/compact surface policy.
@@ -743,9 +747,51 @@
     return [r, g, b, alpha / 255];
   }
 
+  function neutralGradientWithTint(style, paletteFill) {
+    const image = style.backgroundImage;
+    if (!image.startsWith('linear-gradient(') || image.length > 4096 ||
+        style.backgroundBlendMode !== 'normal' || style.backgroundClip?.includes('text') ||
+        image.match(/[\w-]+(?=\()/g).slice(1).some(name => !gradientFunction.test(name) || name.includes('gradient'))) return null;
+    const stops = [...image.matchAll(gradientStop)];
+    if (stops.length < 2 || stops.length > 8) return null;
+    const roles = stops.map(([value]) => {
+      const color = gradientColor(value, true);
+      if (!color) return null;
+      const [r, g, b, alpha] = color;
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      if (!alpha) return 'transparent';
+      if (alpha <= .2 && chroma > 24) return 'tint';
+      if (alpha === 1 && chroma <= 24 && luminance(color) >= .8) {
+        const dark = chromiumColor(color, 'background');
+        return paletteFill ?? (dark && rgba(dark));
+      }
+      return null;
+    });
+    // Keep the subtle accent as authored. Strong colors and mixed light/dark
+    // artwork stay on the ordinary gradient path.
+    if (roles.some(role => !role) || !roles.includes('tint') ||
+        !roles.some(role => role !== 'tint' && role !== 'transparent')) return null;
+    let index = 0;
+    return image.replace(gradientStop, value => {
+      const role = roles[index++];
+      return role === 'tint' || role === 'transparent' ? value : role;
+    });
+  }
+
+  function preserveWideGamutAction(element, style, value) {
+    if (!/^(?:ok)?lab\(/.test(value) || style.backgroundImage !== 'none' || style.opacity !== '1' ||
+        style.filter !== 'none' || style.mixBlendMode !== 'normal' || !compactTextControl(element)) return false;
+    const fill = gradientColor(value, true);
+    if (fill?.[3] !== 1 || Math.max(...fill.slice(0, 3)) - Math.min(...fill.slice(0, 3)) < 45) return false;
+    const ink = gradientColor(style.webkitTextFillColor, true);
+    return ink?.[3] === 1 && contrastRatio(luminance(ink), luminance(fill)) >= (preset === 'contrast' ? 7 : 4.5);
+  }
+
   function chromiumGradient(style, headingBackground = false) {
     const image = style.backgroundImage;
     if (!image.includes('gradient(')) return null;
+    const tinted = neutralGradientWithTint(style);
+    if (tinted) return tinted;
     if (!headingBackground && style.backgroundBlendMode.split(', ').includes('multiply')) return null;
     const functions = image.match(/[\w-]+(?=\()/g);
     if (functions.some(name => !gradientFunction.test(name))) return null;
@@ -1266,9 +1312,13 @@
     return readableColor(transformed || original, backdrop, minimum) ?? transformed;
   }
 
-  async function sampleStaticBackground(source, width, height, size, position, repeat, inspectPixels, cdn, maxSourceDimension = 4096) {
-    const resource = await readImageResource(source, new URL(source).origin === location.origin ? 'same-origin' : 'cors') ??
+  async function sampleStaticBackground(source, width, height, size, position, repeat, inspectPixels, cdn, maxSourceDimension = 4096, wholeWordmark = false) {
+    const mode = new URL(source).origin === location.origin ? 'same-origin' : 'cors';
+    let resource = await readImageResource(source, mode, wholeWordmark ? 32768 : undefined) ??
       (cdn ? await readCompactCdnIcon(source, cdn) : null);
+    if (wholeWordmark && resource?.type === 'image/avif') {
+      resource = await readImageResource(source, mode, 32768, 'reload', { Accept: 'image/webp,image/png' });
+    }
     if (!resource) return null;
     let decoder, objectUrl;
     try {
@@ -1287,6 +1337,12 @@
           sourceWidth = view.getUint32(16); sourceHeight = view.getUint32(20);
         } else if (resource.type === 'image/gif' && data.length >= 10 && new TextDecoder().decode(data.subarray(0, 3)) === 'GIF') {
           sourceWidth = view.getUint16(6, true); sourceHeight = view.getUint16(8, true);
+        } else if (wholeWordmark && resource.type === 'image/webp' && data.length >= 30 &&
+            view.getUint32(0) === 0x52494646 && view.getUint32(8) === 0x57454250 &&
+            view.getUint32(12) === 0x56503858 && view.getUint32(16, true) === 10 && !(data[20] & 2)) {
+          // VP8X stores the extended WebP canvas size before the pixel data.
+          sourceWidth = 1 + data[24] + 256 * data[25] + 65536 * data[26];
+          sourceHeight = 1 + data[27] + 256 * data[28] + 65536 * data[29];
         } else return null;
       }
       if (!(sourceWidth > 0 && sourceHeight > 0) || sourceWidth > maxSourceDimension ||
@@ -1321,11 +1377,15 @@
       const [px, py] = position;
       const x = length(px, width - dw), y = length(py, height - dh);
       if (x === null || y === null) return null;
+      if (wholeWordmark && (x !== 0 || y !== 0 || dw !== width || dh !== height || iw * height !== ih * width)) return null;
       // A default repeat declaration is harmless if no repeated tile enters this crop.
       if (repeat !== 'no-repeat' && (x > 0 || y > 0 || x + dw < width || y + dh < height)) return null;
-      const canvas = document.createElement('canvas'); canvas.width = Math.ceil(width); canvas.height = Math.ceil(height);
+      const canvas = document.createElement('canvas');
+      canvas.width = wholeWordmark ? iw : Math.ceil(width);
+      canvas.height = wholeWordmark ? ih : Math.ceil(height);
       const context = canvas.getContext('2d', { willReadFrequently: true });
-      context.drawImage(image, x, y, dw, dh);
+      if (wholeWordmark) context.drawImage(image, 0, 0);
+      else context.drawImage(image, x, y, dw, dh);
       // Tiny antialiased arrows may contain fewer than sixteen near-opaque
       // pixels. Scale only this bounded crop's evidence floor; retain the
       // single-ink and transparency checks and the artwork default elsewhere.
@@ -1383,6 +1443,73 @@
     const crop = cachedBackgroundSample(element, key,
       () => sampleStaticBackground(source, width, height, size, position, 'no-repeat', lightWordmarkCrop));
     return crop ? `background-image: url("${crop}") !important; background-position: 0 0 !important; background-size: ${width}px ${height}px !important;` : '';
+  }
+
+  function lightMixedWordmark(pixels, width, height, canvas, backdrop) {
+    let dark = 0, transparent = 0, accentCount = 0, other = 0, accent;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const [r, g, b, alpha] = pixels.subarray(index, index + 4);
+      if (alpha < 32) transparent++;
+      if (alpha < 240) continue;
+      const high = Math.max(r, g, b), low = Math.min(r, g, b);
+      if (high <= 64 && high - low <= 18) {
+        if (contrastRatio(luminance([r, g, b]), luminance(backdrop)) >= 3) return '';
+        dark++;
+      } else {
+        if (high - low < 55 || high < 150) {
+          other++;
+          continue;
+        }
+        accent ??= [r, g, b];
+        if (accent.some((channel, i) => Math.abs(channel - pixels[index + i]) > 75)) {
+          other++;
+          continue;
+        }
+        accentCount++;
+      }
+    }
+    // Let a few compressed fringe pixels fall outside either ink; keep them as authored.
+    if (transparent < width * height * .2 || dark < 24 || accentCount < 8 || accentCount > dark / 3 || other > dark / 100) return '';
+    for (let index = 0; index < pixels.length; index += 4) {
+      const [r, g, b, alpha] = pixels.subarray(index, index + 4);
+      const high = Math.max(r, g, b);
+      if (alpha && high <= 64 && high - Math.min(r, g, b) <= 18) pixels.fill(232, index, index + 3);
+    }
+    canvas.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+
+  function directWordmarkPaint(element, style, getBackdrop) {
+    const source = /^url\("(https?:[^"\\]+)"\)$/.exec(style.backgroundImage)?.[1];
+    if (!source || !element.matches('a[href][aria-label]:not([aria-disabled="true"])') ||
+        !element.getAttribute('aria-label').trim() || !element.closest('header,[role="banner"]') ||
+        style.backgroundRepeat !== 'no-repeat' || style.backgroundOrigin !== 'padding-box' ||
+        style.backgroundPositionX !== '0%' || style.backgroundPositionY !== '0%' ||
+        style.opacity !== '1' || style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
+        style.backgroundBlendMode !== 'normal' || style.maskImage !== 'none' || style.clipPath !== 'none' ||
+        style.backgroundClip.includes('text') || chromiumSrgb(style.backgroundColor)?.[3] !== 0 ||
+        element.style.getPropertyPriority('background-image') === 'important') return '';
+    const destination = new URL(element.href);
+    if (destination.origin !== location.origin || destination.pathname !== '/') return '';
+    const width = element.clientWidth, height = element.clientHeight;
+    if (width < 96 || width > 240 || height < 20 || height > 64 || width < height * 2 ||
+        style.backgroundSize !== `${width}px ${height}px` || paintedBorderSides(style).length) return '';
+    const label = element.firstElementChild;
+    if (element.childNodes.length !== 1 || label?.localName !== 'span' || label.childElementCount ||
+        !label.textContent.trim() || style.overflowX !== 'hidden' || parseFloat(style.textIndent) > -2 * width) return '';
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const text = range.getBoundingClientRect();
+    if (text.width && text.right > element.getBoundingClientRect().left) return '';
+    const original = authoredSolidBackdrop(element.parentElement);
+    const backdrop = getBackdrop(element.parentElement);
+    if (!original || luminance(original) < .75 || !backdrop || luminance(backdrop) >= .18) return '';
+    const size = style.backgroundSize;
+    const key = JSON.stringify(['direct-wordmark', source, width, height, backdrop]);
+    const crop = cachedBackgroundSample(element, key, () => sampleStaticBackground(source, width, height,
+      size, ['0%', '0%'], 'no-repeat',
+      (pixels, w, h, canvas) => lightMixedWordmark(pixels, w, h, canvas, backdrop), undefined, 960, true));
+    return crop ? `background-image: url("${crop}") !important;` : '';
   }
 
   function cachedBackgroundSample(element, key, sample) {
@@ -1443,6 +1570,37 @@
       () => sampleStaticBackground(source, 48, 48, '48px 48px', ['0px', '0px'], 'no-repeat',
         palePatternPixels, undefined, intrinsic ? 64 : 4096));
     return pale ? `background-color: ${palettes[preset]?.surface ?? '#2e2a31'} !important; background-blend-mode: multiply !important;` : '';
+  }
+
+  const intensePatternBackdrop = [66, 66, 66, 1];
+
+  function intensePatternPixels(pixels) {
+    const first = pixels.subarray(0, 3);
+    for (let index = 0; index < pixels.length; index += 4) {
+      const ink = pixels.subarray(index, index + 4);
+      const [r, g, b, alpha] = ink;
+      if (alpha !== 255 || Math.max(r, g, b) - Math.min(r, g, b) < 72 || luminance([r, g, b]) < .4 ||
+          first.some((channel, i) => Math.abs(channel - ink[i]) > 72)) return false;
+    }
+    return true;
+  }
+
+  function intenseRepeatingBackdrop(element, style) {
+    if (!attenuateIntenseBackgrounds || style.backgroundRepeat !== 'repeat' || style.backgroundSize !== 'auto' ||
+        style.backgroundBlendMode !== 'normal' || style.backgroundClip === 'text' || style.maskImage !== 'none' ||
+        style.opacity !== '1' || style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
+        !element.matches('section,header,[role="banner"]') || element.closest(interactive) ||
+        chromiumSrgb(style.backgroundColor)?.[3] !== 0 ||
+        element.style.getPropertyPriority('background-color') === 'important' ||
+        element.style.getPropertyPriority('background-blend-mode') === 'important') return false;
+    const source = /^url\("([^"\\]+)"\)$/i.exec(style.backgroundImage)?.[1];
+    if (!source?.startsWith(location.origin + '/') || !/\.png(?:[?#]|$)/i.test(source)) return false;
+    const { width, height } = element.getBoundingClientRect();
+    if (width < document.documentElement.clientWidth * .9 || height < Math.max(180, innerHeight * .18) ||
+        !element.querySelector(heading)) return false;
+    return cachedBackgroundSample(element, JSON.stringify(['intense-tile', source]),
+      () => sampleStaticBackground(source, 64, 64, '64px 64px', ['0px', '0px'], 'no-repeat',
+        intensePatternPixels, undefined, 64));
   }
 
   function compactBackgroundFilter(element, style, backdrop, pseudo = '') {
@@ -1962,49 +2120,67 @@
     return result === shadow ? null : result;
   }
 
-  const dialogFillStrips = new Map();
+  const redundantBackgroundTiles = new Map();
   function redundantDialogFillStrip(element, style) {
     // Legacy dialog skins can repeat a nearly solid PNG over a matching CSS fill.
     // Inspect only bounded, single-pixel horizontal tiles and preserve actual artwork.
-    if (style.backgroundRepeat !== 'repeat-x' || style.backgroundSize !== 'auto' ||
-        style.backgroundBlendMode !== 'normal' || style.opacity !== '1' || style.filter !== 'none' ||
-        style.mixBlendMode !== 'normal' || style.maskImage !== 'none' ||
-        !element.matches('dialog,[role="dialog"]') ||
-        element.style.getPropertyPriority('background-image') === 'important' ||
-        element.style.getPropertyPriority('background-color') === 'important') return false;
+    if (style.opacity !== '1' || !element.matches('dialog,[role="dialog"]')) return false;
     const fill = chromiumSrgb(style.backgroundColor);
     if (fill?.[3] !== 1 || Math.min(fill[0], fill[1], fill[2]) < 224) return false;
+    return redundantBackgroundTile(element, style, fill, 1, 512, 4);
+  }
+
+  function redundantCanvasOverlayTile(element, style) {
+    if (window !== window.top || element.parentElement !== document.body || element.childNodes.length ||
+        !['absolute', 'fixed'].includes(style.position) || Number(style.opacity) <= 0 ||
+        Number(style.opacity) >= 1 || element.matches(interactive)) return false;
+    const fill = chromiumSrgb(style.backgroundColor);
+    if (fill?.[3] !== 1 || Math.max(...fill.slice(0, 3)) - Math.min(...fill.slice(0, 3)) > 8) return false;
+    const box = element.getBoundingClientRect();
+    if (Math.abs(box.left) > 2 || Math.abs(box.top) > 2 || box.width < document.documentElement.clientWidth * .95 ||
+        box.height < innerHeight * .95) return false;
+    // Decoding an opaque neutral PNG can shift a channel by one sRGB value.
+    return redundantBackgroundTile(element, style, fill, 64, 128, 2);
+  }
+
+  function redundantBackgroundTile(element, style, fill, maxWidth, maxHeight, tolerance) {
+    if (style.backgroundRepeat !== 'repeat-x' || style.backgroundSize !== 'auto' ||
+        style.backgroundBlendMode !== 'normal' || style.filter !== 'none' ||
+        style.mixBlendMode !== 'normal' || style.maskImage !== 'none' ||
+        element.style.getPropertyPriority('background-image') === 'important' ||
+        element.style.getPropertyPriority('background-color') === 'important') return false;
     const source = /^url\("([^"\\]+)"\)$/i.exec(style.backgroundImage)?.[1];
     if (!source?.startsWith(location.origin + '/') || !/\.png(?:[?#]|$)/i.test(source)) return false;
-    const key = JSON.stringify([source, fill]);
-    let proof = dialogFillStrips.get(key);
+    const key = JSON.stringify([source, fill, maxWidth, maxHeight, tolerance]);
+    let proof = redundantBackgroundTiles.get(key);
     if (!proof) {
-      if (dialogFillStrips.size >= 16) return false;
-      proof = { done: false, redundant: false, dialogs: new Set() };
-      dialogFillStrips.set(key, proof);
+      if (redundantBackgroundTiles.size >= 16) return false;
+      proof = { done: false, redundant: false, elements: new Set() };
+      redundantBackgroundTiles.set(key, proof);
       void compactBackgroundTask(async () => {
         const resource = await readImageResource(source, 'same-origin', 4096);
         if (resource?.type !== 'image/png' || resource.data.length < 24 || !globalThis.ImageDecoder) return;
         const data = new DataView(resource.data.buffer, resource.data.byteOffset, resource.data.byteLength);
+        const width = data.getUint32(16);
         const height = data.getUint32(20);
-        if (data.getUint32(16) !== 1 || !height || height > 512) return;
+        if (!width || width > maxWidth || !height || height > maxHeight) return;
         const decoder = new ImageDecoder({data:resource.data, type:resource.type, preferAnimation:true});
         let frame;
         try {
           await decoder.tracks.ready;
           if (decoder.tracks.selectedTrack?.frameCount !== 1) return;
           ({image:frame} = await decoder.decode());
-          if (frame.displayWidth !== 1 || frame.displayHeight !== height) return;
+          if (frame.displayWidth !== width || frame.displayHeight !== height) return;
           const canvas = document.createElement('canvas');
-          canvas.width = 1;
+          canvas.width = width;
           canvas.height = height;
           const context = canvas.getContext('2d');
           if (!context) return;
           context.drawImage(frame, 0, 0);
-          const {data:pixels} = context.getImageData(0, 0, 1, height);
+          const {data:pixels} = context.getImageData(0, 0, width, height);
           for (let index = 0; index < pixels.length; index += 4) {
-            if (pixels[index + 3] !== 255 || Math.abs(pixels[index] - fill[0]) > 4 ||
-                Math.abs(pixels[index + 1] - fill[1]) > 4 || Math.abs(pixels[index + 2] - fill[2]) > 4) return;
+            if (pixels[index + 3] !== 255 || Math.abs(pixels[index] - fill[0]) > tolerance ||
+                Math.abs(pixels[index + 1] - fill[1]) > tolerance || Math.abs(pixels[index + 2] - fill[2]) > tolerance) return;
           }
           proof.redundant = true;
         } finally {
@@ -2014,12 +2190,12 @@
       }).catch(() => {}).finally(() => {
         proof.done = true;
         if (proof.redundant && preset) {
-          for (const dialog of proof.dialogs) if (dialog.isConnected) scheduleDirtySurface(dialog);
+          for (const owner of proof.elements) if (owner.isConnected) scheduleDirtySurface(owner);
         }
-        proof.dialogs.clear();
+        proof.elements.clear();
       });
     }
-    if (!proof.done && proof.dialogs.size < 32) proof.dialogs.add(element);
+    if (!proof.done && proof.elements.size < 32) proof.elements.add(element);
     return proof.redundant;
   }
 
@@ -2029,6 +2205,7 @@
       !chromiumGradient(style, isHeadingBackground(element)) && !redundantDialogFillStrip(element, style);
     if (hasImage && (element === document.body || element === document.documentElement) &&
         paleRepeatingPageBackdrop(element, style)) hasImage = false;
+    if (hasImage && intenseRepeatingBackdrop(element, style)) hasImage = false;
     if (hasImage && illustratedLinkVeil(element, style)) hasImage = false;
     // A translucent CSS gradient is measurable paint when its solid backing
     // is known. Keeping source ink as if these were unchanged picture pixels
@@ -2454,6 +2631,8 @@
     const style = simulated ? authoredBackdropStyle(element) : getComputedStyle(element);
     let backdrop = simulated ? paleSvgBackground(style.backgroundImage)?.backdrop ??
       paleImageVeil(element, style)?.backdrop ?? illustratedLinkVeil(element, style)?.backdrop : null;
+    // The multiply fill is an upper bound for every channel of the darkened tile.
+    if (!backdrop && simulated && intenseRepeatingBackdrop(element, style)) backdrop = intensePatternBackdrop;
     if (!backdrop && simulated && (element === document.body || element === document.documentElement) &&
         paleRepeatingPageBackdrop(element, style)) backdrop = [46, 42, 49, 1];
     if (!backdrop && style.backgroundImage.includes('gradient(')) {
@@ -2528,7 +2707,7 @@
   }
 
   function isIntenseAccentFill(style, color) {
-    return color[3] === 1 && style.opacity === '1' && style.backgroundImage === 'none' &&
+    return color?.[3] === 1 && style.opacity === '1' && style.backgroundImage === 'none' &&
       style.filter === 'none' && style.mixBlendMode === 'normal' &&
       Math.max(color[0], color[1], color[2]) - Math.min(color[0], color[1], color[2]) >= 96 &&
       luminance(color) >= .38;
@@ -2561,12 +2740,33 @@
       if (element !== document.body || style.display === 'contents') return null;
       // With a transparent, image-free root, the body's background paints the
       // browser canvas. Its layout box can be smaller than the visible fill.
-      const root = authoredBackdropStyle(view);
-      if (root.backgroundImage !== 'none' || chromiumSrgb(root.backgroundColor)?.[3] !== 0 ||
-          getComputedStyle(view).contain !== 'none' || getComputedStyle(element).contain !== 'none') return null;
+      if (!bodyBackgroundPropagates(authoredBackdropStyle(view), getComputedStyle(view), getComputedStyle(element))) return null;
       return tone();
     }
     return isBroadAccentSection(element, style, color) ? tone() : null;
+  }
+
+  function bodyBackgroundPropagates(rootPaint, rootStyle, bodyStyle) {
+    return rootPaint.backgroundImage === 'none' && chromiumSrgb(rootPaint.backgroundColor)?.[3] === 0 &&
+      rootStyle.contain === 'none' && bodyStyle.contain === 'none';
+  }
+
+  function palettePropagatesBodyCanvas() {
+    const root = document.documentElement;
+    const body = document.body;
+    if (window !== window.top || root.localName !== 'html' || !body) return false;
+    // Both elements have palette-wide defaults, including during local sampling.
+    const disabled = sheet.disabled;
+    try {
+      sheet.disabled = true;
+      const rootStyle = getComputedStyle(root);
+      const bodyStyle = getComputedStyle(body);
+      return bodyStyle.display !== 'none' && bodyStyle.display !== 'contents' &&
+        bodyStyle.backgroundClip !== 'text' && isIntenseAccentFill(bodyStyle, chromiumSrgb(bodyStyle.backgroundColor)) &&
+        bodyBackgroundPropagates(rootStyle, rootStyle, bodyStyle);
+    } finally {
+      sheet.disabled = disabled;
+    }
   }
 
   function isStickyNavigationSurface(element, style) {
@@ -2820,11 +3020,11 @@
     return isStaticSvgArtwork(staticData) ? { data: staticData, minimumOpacity } : null;
   }
 
-  async function readImageResource(source, mode, maxBytes = 512 * 1024, cache = 'force-cache') {
+  async function readImageResource(source, mode, maxBytes = 512 * 1024, cache = 'force-cache', headers) {
     let reader;
     try {
       const response = await fetch(source, { mode, credentials: mode === 'cors' ? 'omit' : 'same-origin',
-        cache, signal: AbortSignal.timeout(2000) });
+        cache, headers, signal: AbortSignal.timeout(2000) });
       reader = response.body?.getReader();
       const type = response.headers.get('content-type')?.split(';', 1)[0];
       if (!response.ok || !reader || !type?.startsWith('image/') ||
@@ -4679,6 +4879,7 @@
     }
     if (!(element instanceof HTMLElement) || element.matches(excluded)) return null;
     const style = getComputedStyle(element);
+    if (preserveWideGamutAction(element, style, style.backgroundColor)) return null;
     const svgBackground = paleSvgBackground(style.backgroundImage);
     const fixedArtwork = fixedArtworkBackdropPaint(element, style);
     if (fixedArtwork) return { declarations: fixedArtwork, transition: null, pseudoStyles: [] };
@@ -4744,7 +4945,9 @@
     const artworkFilter = cardPaint?.filter ?? artwork.filter ??
       (element instanceof HTMLImageElement ? linkedGlyphFilter(element, style, backdropFor) :
         contentSpriteFilter(element,style,backdropFor) || compactBackgroundFilter(element, style, backdropFor(element.parentElement ?? element.getRootNode().host)));
-    const artworkContent = paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdropFor) ||
+    const intenseTile = intenseRepeatingBackdrop(element, style);
+    const artworkContent = (intenseTile ? `background-color: ${rgba(intensePatternBackdrop)} !important; background-blend-mode: multiply !important;` : '') ||
+      paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdropFor) || directWordmarkPaint(element, style, backdropFor) ||
       darkPictureLogoPaint(element, backdropFor) ||
       (artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdropFor));
     if (element === document.documentElement && window === window.top && background?.[3] === 0 && style.backgroundImage === 'none') {
@@ -6301,6 +6504,7 @@
       const filter = element instanceof HTMLImageElement ? linkedGlyphFilter(element, style, backdrop) :
         contentSpriteFilter(element,style,backdrop) || compactBackgroundFilter(element, style, backdrop(element.parentElement ?? element.getRootNode().host));
       const artworkContent = paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdrop) ||
+        directWordmarkPaint(element, style, backdrop) ||
         darkPictureLogoPaint(element, backdrop) ||
         (artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdrop));
       const expander = !icon && expanderPaint(element, style, backdrop);

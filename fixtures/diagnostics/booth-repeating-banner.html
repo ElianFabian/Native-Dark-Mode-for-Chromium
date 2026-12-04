@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>BOOTH · repeating banner background</title>
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; }
+  .pattern { background-image: url(site-assets/booth-yellow-stripe.png); }
+  section { min-height: 350px; display: grid; place-items: center; }
+  .board { box-sizing: border-box; width: min(656px, 85%); min-height: 246px; padding: 32px; text-align: center; background: white; }
+  a { display: inline-flex; min-height: 64px; align-items: center; padding-inline: 32px; background: #2c9ba6; color: white; }
+  #single { background-repeat: no-repeat; background-size: cover; }
+  #compact { width: 160px; min-height: 80px; }
+</style>
+<section id="banner" class="pattern">
+  <div id="board" class="board">
+    <h2>BOOTHに作品を出品しよう！</h2>
+    <p>作品のオンラインショップを開こう。</p>
+    <a id="action" href="#banner">もっとくわしく</a>
+  </div>
+</section>
+<section id="single" class="pattern"><h2>Non-repeating image control</h2></section>
+<section id="compact" class="pattern"><h2>Small tile</h2></section>
+</html>

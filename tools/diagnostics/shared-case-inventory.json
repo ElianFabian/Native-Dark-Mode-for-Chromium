@@ -24,6 +24,9 @@
       ["contrast", "off", null], ["contrast", "maximum", null]
     ],
     "voicechooser-oklab": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "voicechanger-accent-gradient": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
+    "booth-repeating-banner": [["chromium", "off", null], ["chromium", "maximum", null]],
+    "aliexpress-wordmark": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "tintype-sticky-header": [["chromium", "off", null], ["chromium", "maximum", null], ["soft", "off", null], ["soft", "maximum", null], ["contrast", "off", null], ["contrast", "maximum", null]],
     "compact-external-glyphs": [
       ["chromium", "off", null],

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>AliExpress · direct CSS wordmark</title>
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; }
+  header { position: sticky; top: 0; display: flex; padding: 8px; background: white; }
+  .logo-slot { display: flex; align-items: center; width: 196px; height: 60px; }
+  .logo { display: block; width: 156px; height: 40px; background-size: 156px 40px;
+    background-position: left top; background-repeat: no-repeat; overflow: hidden; text-indent: -13986px; }
+  #visible { text-indent: 0; }
+</style>
+<header>
+  <div class="logo-slot"><a id="logo" class="logo" href="/" aria-label="AliExpress home"><span>AliExpress</span></a></div>
+  <div class="logo-slot"><a id="denied" class="logo" href="/" aria-label="CORS denied"><span>AliExpress</span></a></div>
+  <div class="logo-slot"><a id="visible" class="logo" href="/" aria-label="Link with visible text"><span>Visible label</span></a></div>
+</header>
+<script>
+  const asset = new URL('/cors/diagnostics/site-assets/aliexpress-wordmark.webp', location.href);
+  asset.hostname = 'localhost';
+  document.querySelectorAll('.logo').forEach(element => {
+    const url = element.id === 'denied' ? asset.href.replace('/cors/', '/fixtures/') : asset.href;
+    element.style.backgroundImage = `url("${url}")`;
+  });
+</script>
+</html>

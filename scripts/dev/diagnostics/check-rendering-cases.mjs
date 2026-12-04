@@ -806,6 +806,57 @@ try {
     await settled(read, f => positives.every(id => f[id].filter === 'none') &&
       f['search-frame'].border === source['search-frame'].border, 'restored source artwork and frame');
   });
+  await runCase('voicechanger-accent-gradient', async () => {
+    const url = server.base + '/fixtures/diagnostics/voicechanger-accent-gradient.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', {url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('promo'))"), 'tinted promotion source');
+    const read = () => page.evaluate(`(() => {
+      const readNode = id => {
+        const node = document.getElementById(id);
+        const style = getComputedStyle(node), box = node.getBoundingClientRect();
+        return {image: style.backgroundImage, fill: style.backgroundColor, ink: style.webkitTextFillColor,
+          box: [box.x,box.y,box.width,box.height], borderWidth: style.borderTopWidth};
+      };
+      return Object.fromEntries(['promo','name','description','action','control'].map(id=>[id,readNode(id)]));
+    })()`);
+    const capture = async facts => {
+      const {data} = await page.send('Page.captureScreenshot', {format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const pixel = ([x,y,w,h], nearX, nearY) => {
+        const offset = (Math.floor(y+h*nearY)*width+Math.floor(x+w*nearX))*4;
+        return [...pixels.subarray(offset,offset+3)];
+      };
+      return {warm:pixel(facts.promo.box,.03,.08),neutral:pixel(facts.promo.box,.97,.9),
+        action:pixel(facts.action.box,.5,.16)};
+    };
+    const source = await sourcePaint(read, 'tinted promotion');
+    const original = await capture(source);
+    const tint = 'oklab(0.769006 0.0640422 0.176756 / 0.12)';
+    assert.ok(source.promo.image.includes(tint) && source.promo.image.includes('lab(100 0 0)'));
+    assert.deepEqual(original.neutral,[255,255,255]);
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url,theme,level);
+      const facts = await settled(read, f => !f.promo.image.includes('lab(100 0 0)') && f.name.ink.startsWith('rgb('),
+        `${theme}/${level} tinted promotion`);
+      const actual = await capture(facts);
+      assert.ok(facts.promo.image.includes(tint),'Subtle tint and alpha must be retained');
+      assert.equal(facts.control.image,source.control.image,'Strong colored gradient must be retained');
+      assert.equal(facts.promo.borderWidth,source.promo.borderWidth);
+      for (const id of ['promo','action']) assert.deepEqual(facts[id].box,source[id].box);
+      assert.ok(Math.max(...actual.warm,...actual.neutral)<100,'Card pixels must be dark');
+      assert.ok(actual.warm[0]>actual.neutral[0]+10,'Amber corner must remain distinct');
+      for (const id of ['name','description']) for (const pixel of [actual.warm,actual.neutral]) {
+        assert.ok(contrast(color(facts[id].ink),[...pixel,1])>=4.5,
+          `${theme}/${level}: ${id} ink ${facts[id].ink} must contrast with card pixel ${pixel}`);
+      }
+      assert.deepEqual(actual.action,original.action,'Amber action fill must be retained');
+      assert.equal(facts.action.ink,source.action.ink);
+      results.push({case:'voicechanger-accent-gradient',theme,level,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read, 'restored tinted promotion'),source);
+  });
   await runCase('voicechooser-oklab', async () => {
     const url = server.base + '/fixtures/diagnostics/voicechooser-oklab.html';
     await browser.rule(url, 'source');
@@ -1316,7 +1367,7 @@ try {
         inks: ['heading','recovery'].map(id=>style(id).webkitTextFillColor),
         referenceImage: style('reference').backgroundImage, referenceBox: box('reference') };
     })()`);
-    const checkPixels = async (facts, canvas = []) => {
+    const checkPixels = async (facts, canvas = [], scrim = [170,170,170]) => {
       const {data} = await page.send('Page.captureScreenshot', {format:'png'});
       const {pixels,width,height} = decodeScreenshotPng(Buffer.from(data,'base64'));
       const check = (x, y, expected, id) => {
@@ -1328,10 +1379,14 @@ try {
       const [[x,y],[rx,ry]] = [facts.panelBox,facts.referenceBox];
       check(x+8,y+10,color(facts.panelFill).slice(0,3),'login-dialog-fill-pixel');
       check(rx+8,ry+44,[243,210,169],'login-dialog-preserved-stripe-pixel');
-      canvas.forEach((fill,i) => {
-        const expected = color(fill).slice(0,3).map(channel=>Math.round(.7*channel+.3*170));
-        check(width * (i === 0 ? .04 : .97), height * (i === 0 ? .85 : .95), expected, 'login-canvas-composited-pixel');
-      });
+      if (canvas.length) {
+        const [inside, outside] = canvas.map(fill =>
+          color(fill).slice(0,3).map((channel,j)=>Math.round(.7*channel+.3*scrim[j])));
+        for (const fraction of [.26,.5,.75,.95]) {
+          check(width * .04, height * fraction, fraction < facts.height ? inside : outside, 'login-canvas-composited-pixel');
+          check(width * .97, height * fraction, outside, 'login-canvas-composited-pixel');
+        }
+      }
     };
     for (const variant of ['body','root','separate']) {
       const url = base + '?canvas=' + variant;
@@ -1358,15 +1413,19 @@ try {
         const off = await settled(read, f => f.body===green && f.panelImage==='none', 'login canvas attenuation defaults to off');
         await checkPixels(off,[green,green]);
       }
-      for (const theme of variant === 'body' ? themes : ['chromium']) {
+      for (const theme of themes) {
         for (const level of levels) {
           await browser.rule(url,theme,level,undefined,theme==='chromium');
           const facts = await settled(read, f => preserved(f) && f.panelImage==='none' && color(f.panelFill)?.[0]<60 &&
             f.inks.every(ink=>contrast(color(ink),color(f.panelFill))>=4.5) &&
-            (theme!=='chromium' || unchanged(f) && (inRoot ? f.root===toned && f.body===clear :
-              separate ? f.body===green && color(f.root)?.[0]<50 : f.body===toned)),
-          'adapted login dialog '+variant+' '+theme+' '+level);
-          await checkPixels(facts,theme==='chromium'?[separate?green:toned,separate?facts.root:toned]:[]);
+            (theme==='chromium' ? unchanged(f) && (inRoot ? f.root===toned && f.body===clear :
+              separate ? f.body===green && color(f.root)?.[0]<50 : f.body===toned) :
+              f.scrim[1]==='none' && f.scrim[2]==='0.3' && (variant==='body' ? f.root===clear : f.root!==clear)),
+          'adapted login dialog '+variant+' '+theme+' '+level).catch(async error => {
+            throw new Error(error.message + ': ' + JSON.stringify(await read()), {cause:error});
+          });
+          if (theme==='chromium') await checkPixels(facts,[separate?green:toned,separate?facts.root:toned]);
+          else await checkPixels(facts,[facts.body,variant==='body'?facts.body:facts.root],color(facts.scrim[0]));
         }
         if (theme==='chromium' && variant==='body') {
           await browser.rule(url,theme,'off');
@@ -1379,7 +1438,140 @@ try {
       if (JSON.stringify(restored)!==JSON.stringify(source)) throw Error('Login canvas source did not restore');
       await checkPixels(restored,[green,separate?source.root:green]);
     }
+    const distinct = base + '?overlay=distinct';
+    await browser.rule(distinct,'source');
+    await page.send('Page.navigate',{url:distinct});
+    await until(() => page.evaluate("document.readyState==='complete'&&document.documentElement.dataset.overlay==='distinct'"), 'nonredundant overlay');
+    const sourceOverlay = await sourcePaint(read, 'nonredundant overlay source');
+    for (const theme of ['soft','contrast']) {
+      await browser.rule(distinct,theme);
+      const facts = await settled(read, f => f.root===clear && f.panelImage==='none', 'nonredundant overlay '+theme);
+      assert.equal(facts.scrim[1],sourceOverlay.scrim[1],'Overlay image with a distinct fill must stay');
+      assert.equal(facts.scrim[2],sourceOverlay.scrim[2]);
+    }
     for (const theme of themes) for (const level of levels) results.push({case:'primeit-intranet-canvas',theme,level,passed:true});
+  });
+  await runCase('booth-repeating-banner', async () => {
+    const url = server.base + '/fixtures/diagnostics/booth-repeating-banner.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate',{url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('banner'))"), 'repeating banner fixture');
+    const read = () => page.evaluate(`(() => {
+      const readNode = id => {
+        const node = document.getElementById(id);
+        const s = getComputedStyle(node), r = node.getBoundingClientRect();
+        return { box:[r.x,r.y,r.width,r.height], image:s.backgroundImage, fill:s.backgroundColor,
+          blend:s.backgroundBlendMode, repeat:s.backgroundRepeat, size:s.backgroundSize, ink:s.color };
+      };
+      return Object.fromEntries(['banner','board','action','single','compact'].map(id=>[id,readNode(id)]));
+    })()`);
+    const capture = async facts => {
+      const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const pattern = ({box:[x,y]}) => Array.from({length:22}, (_,i) => {
+        const index = (Math.floor(y+23)*width+Math.floor(x+14)+i)*4;
+        return [...pixels.subarray(index,index+3)];
+      });
+      return Object.fromEntries(['banner','single','compact'].map(id => [id, pattern(facts[id])]));
+    };
+    const source = await sourcePaint(read,'repeating banner');
+    assert.ok(source.banner.image.endsWith('booth-yellow-stripe.png")'));
+    assert.equal(source.banner.fill,'rgba(0, 0, 0, 0)');
+    assert.equal(source.banner.repeat,'repeat');
+    assert.equal(source.banner.size,'auto');
+    const sourcePixels = await capture(source);
+    assert.ok(new Set(sourcePixels.banner.map(String)).size >= 2,'Source stripe must be visible');
+    for (const level of ['off','maximum']) {
+      await browser.rule(url,'chromium',level);
+      const off = await settled(read,f=>f.board.fill==='rgb(18, 18, 18)' && f.banner.blend==='normal','banner attenuation off');
+      const offPixels = await capture(off);
+      assert.deepEqual(offPixels,sourcePixels);
+      await browser.rule(url,'chromium',level,undefined,true);
+      const on = await settled(read,f=>f.banner.blend==='multiply','banner attenuation on');
+      const onPixels = await capture(on);
+      assert.equal(on.banner.image,source.banner.image);
+      assert.equal(on.banner.repeat,source.banner.repeat);
+      assert.equal(on.banner.size,source.banner.size);
+      assert.deepEqual(on.banner.box,source.banner.box);
+      assert.deepEqual(on.board,off.board);
+      assert.deepEqual(on.action,off.action);
+      assert.deepEqual(onPixels.single,offPixels.single);
+      assert.deepEqual(onPixels.compact,offPixels.compact);
+      assert.ok(Math.max(...onPixels.banner.flat())<80,'Enabled background should be dark');
+      assert.ok(new Set(onPixels.banner.map(String)).size>=2,'The dimmed stripe must remain visible');
+      await browser.rule(url,'chromium',level);
+      const restored = await settled(read,f=>f.banner.blend==='normal','banner attenuation turned off');
+      assert.deepEqual(await capture(restored),offPixels);
+      results.push({case:'booth-repeating-banner',theme:'chromium',level,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'restored repeating banner'),source);
+  });
+  await runCase('aliexpress-wordmark', async () => {
+    const url = server.base + '/fixtures/diagnostics/aliexpress-wordmark.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate',{url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('logo'))"), 'source wordmark');
+    const read = () => page.evaluate(`(() => Object.fromEntries(['logo','denied','visible'].map(id => {
+      const node = document.getElementById(id), style = getComputedStyle(node), box = node.getBoundingClientRect();
+      return [id,{image:style.backgroundImage,geometry:[box.x,box.y,box.width,box.height],
+        size:style.backgroundSize,position:style.backgroundPosition,indent:style.textIndent,filter:style.filter}];
+    })))()`);
+    const source = await sourcePaint(read, 'direct wordmark');
+    const measure = async () => page.evaluate(String.raw`(async () => {
+      const node = document.getElementById('logo');
+      const paint = value => /^url\("([^"]+)"\)$/.exec(value)[1];
+      const decode = async url => {
+        const image = new Image();
+        if (!url.startsWith('data:')) image.crossOrigin = 'anonymous';
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        return {size:[canvas.width,canvas.height], pixels:ctx.getImageData(0,0,canvas.width,canvas.height).data};
+      };
+      const original = await decode(paint(node.style.backgroundImage));
+      const applied = await decode(paint(getComputedStyle(node).backgroundImage));
+      let lightened = 0, changedAlpha = 0, yellowDelta = 0, yellow = 0;
+      for (let i=0;i<original.pixels.length;i+=4) {
+        const [r,g,b,a] = original.pixels.subarray(i,i+4);
+        const [nr,ng,nb,na] = applied.pixels.subarray(i,i+4);
+        if (a !== na) changedAlpha++;
+        if (a===255 && r>=150 && g>=100 && b<100) {
+          yellow++;
+          yellowDelta = Math.max(yellowDelta,Math.abs(r-nr),Math.abs(g-ng),Math.abs(b-nb));
+        }
+        if (a===255 && Math.max(r,g,b)<=50 && Math.min(nr,ng,nb)>=220) lightened++;
+      }
+      return {sourceSize:original.size,appliedSize:applied.size,lightened,changedAlpha,yellowDelta,yellow};
+    })()`);
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url,theme,level);
+      const facts = await settled(read,f=>f.logo.image.startsWith('url("data:image/png;'),`${theme}/${level} direct wordmark`);
+      assert.deepEqual({...facts.logo,image:source.logo.image},source.logo);
+      assert.deepEqual(facts.denied,source.denied);
+      assert.deepEqual(facts.visible,source.visible);
+      const measured = await measure();
+      assert.deepEqual(measured.appliedSize,measured.sourceSize);
+      assert.ok(measured.lightened>1000 && measured.yellow>100,JSON.stringify(measured));
+      assert.equal(measured.changedAlpha,0);
+      assert.ok(measured.yellowDelta<=2,JSON.stringify(measured));
+      const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const [x,y,w,h] = facts.logo.geometry;
+      let bright = 0;
+      for (let row = y; row < y+h; row++) for (let column = x; column < x+w; column++) {
+        const index = (Math.floor(row)*width+Math.floor(column))*4;
+        if (Math.min(...pixels.subarray(index,index+3))>=220) bright++;
+      }
+      assert.ok(bright>150,'Rendered pixels must show the lightened lettering');
+      results.push({case:'aliexpress-wordmark',theme,level,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'restored direct wordmark'),source);
   });
   await runCase('headed-compact-image-glyph', async () => {
     const url=server.base+'/fixtures/diagnostics/spring-card-glyph.html';
