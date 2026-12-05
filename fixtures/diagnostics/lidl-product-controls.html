@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Lidl product details · inline and stepper glyphs</title>
+<style>
+  body { margin: 32px; background: white; color: #1e2124; font: 16px system-ui; }
+  .details { display: flex; align-items: center; gap: 8px; margin-block-end: 20px; }
+  .details svg { display: block; }
+  .stepper { position: relative; width: 8.3125rem; height: 2.75rem; background: #fff;
+    border: 1px solid #8c96a1; border-radius: 999px; margin-block-end: 16px; }
+  .stepper::before { content: ""; position: absolute; inset: -1px; border: 2px solid transparent;
+    border-radius: inherit; pointer-events: none; }
+  .stepper:focus-within::before { border-color: #0050aa; }
+  .stepper label { display: flex; height: 100%; align-items: center; justify-content: center; }
+  .stepper input { width: 2.375rem; background: transparent; border: none; text-align: center; color: #1e2124; }
+  .stepper output { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; left: -100vw; }
+  button { background: transparent; border: 0; color: #636d79; }
+  .stepper button { position: absolute; right: 3px; top: 50%; transform: translateY(-50%);
+    width: 2.375rem; height: 2.375rem; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; padding: 0; cursor: pointer; }
+  .stepper button:last-child { right: auto; left: 3px; }
+  .stepper button:disabled { opacity: .5; cursor: not-allowed; }
+  .stepper button:hover, .stepper button:focus-visible { background: #f1f2f4; }
+  button span { fill: #636d79; }
+  button svg { display: block; height: 1.375rem; width: 1.375rem; }
+  .status { border-color: #e60a14; }
+</style>
+<ul><li class="details"><span><svg id="hanger" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M22.04 15.901L12.75 8.877V7H12.125C11.643 7 11.25 6.607 11.25 6.125C11.25 5.643 11.643 5.25 12.125 5.25C12.607 5.25 13 5.643 13 6.125H14.5C14.4987 5.49552 14.248 4.89219 13.8029 4.44708C13.3578 4.00197 12.7545 3.75132 12.125 3.75C11.4955 3.75132 10.8922 4.00197 10.4471 4.44708C10.002 4.89219 9.75132 5.49552 9.75 6.125C9.75 7.125 10.373 7.979 11.25 8.328V8.877L1.96 15.901C1.6623 16.1272 1.42079 16.419 1.25429 16.7537C1.08778 17.0885 1.00076 17.4571 1 17.831C1 19.165 2.085 20.25 3.419 20.25H20.581C21.915 20.25 23 19.165 23 17.831C22.9992 17.4571 22.9122 17.0885 22.7457 16.7537C22.5792 16.419 22.3377 16.1272 22.04 15.901ZM20.581 18.75H3.419C3.17535 18.7497 2.94175 18.6528 2.76946 18.4805C2.59717 18.3083 2.50026 18.0747 2.5 17.831C2.5 17.544 2.637 17.27 2.864 17.098L12 10.19L21.136 17.097C21.364 17.27 21.5 17.544 21.5 17.83C21.4997 18.0737 21.4028 18.3072 21.2305 18.4795C21.0583 18.6518 20.8247 18.7497 20.581 18.75Z" fill="#1e2124"></path></svg></span><button type="button"><span>Información de tallas</span></button></li></ul>
+<div class="stepper" id="stepper">
+  <label><input id="quantity" type="text" role="spinbutton" aria-label="Elige la cantidad" aria-valuemin="1" aria-valuenow="1" inputmode="numeric" disabled value="1"><output>1</output></label>
+  <button type="button" aria-label="Aumentar cantidad" aria-disabled="true" aria-controls="quantity" disabled><span><svg id="plus" width="60" height="60" viewBox="0 0 60 60"><path d="M56.5 28.5H31.5V3.5C31.5 3.22 31.28 3 31 3H29C28.72 3 28.5 3.22 28.5 3.5V28.5H3.5C3.22 28.5 3 28.72 3 29C3 30.38 4.12 31.5 5.5 31.5H28.5V56.5C28.5 56.78 28.72 57 29 57C30.38 57 31.5 55.88 31.5 54.5V31.5H56.5C56.78 31.5 57 31.28 57 31V29C57 28.72 56.78 28.5 56.5 28.5Z"></path></svg></span></button>
+  <button type="button" aria-label="Reducir cantidad" aria-disabled="true" aria-controls="quantity" disabled><span><svg id="minus" width="60" height="60" viewBox="0 0 60 60"><path d="M56.5 28.5H3.5C3.22 28.5 3 28.72 3 29C3 30.38 4.12 31.5 5.5 31.5H56.5C56.78 31.5 57 31.28 57 31V29C57 28.72 56.78 28.5 56.5 28.5Z"></path></svg></span></button>
+</div>
+<button id="outside" disabled aria-label="Acción desactivada"><span><svg width="20" height="20" viewBox="0 0 20 20"><path d="M1 9h18v2H1z"></path></svg></span></button>
+<script>
+  const status = document.getElementById('stepper').cloneNode(true);
+  status.id = 'status';
+  status.classList.add('status');
+  status.querySelector('input').id = 'status-quantity';
+  status.querySelectorAll('button').forEach(button => button.setAttribute('aria-controls', 'status-quantity'));
+  status.querySelectorAll('svg').forEach(svg => svg.removeAttribute('id'));
+  document.getElementById('stepper').after(status);
+</script>
+</html>

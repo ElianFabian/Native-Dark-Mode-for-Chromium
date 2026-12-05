@@ -100,7 +100,6 @@ export function normalizeRule(input) {
     enabled: Boolean(input.enabled),
     ...(CUSTOM_PRESETS.includes(input.preset) ? { preset: input.preset } : {}),
     ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
-    ...(input.attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
     ...(cdnOrigin ? { iconCdnOrigin: cdnOrigin } : {}),
     ...(observedIconCdns.length ? { observedIconCdns } : {})
   };
@@ -171,8 +170,7 @@ export function inheritedPathExclusion(rule, address, includeSubpaths) {
   const url = new URL(address);
   if (url.username || url.password) return undefined;
   const exclusion = normalizeRule({ url: address, scope: 'section', includeSubpaths, enabled: false,
-    preset: rule.preset, emphasizeSeparators: rule.emphasizeSeparators,
-    attenuateIntenseBackgrounds: rule.attenuateIntenseBackgrounds });
+    preset: rule.preset, emphasizeSeparators: rule.emphasizeSeparators });
   return exclusion.path.length > rule.path.length ? exclusion : undefined;
 }
 
@@ -180,7 +178,7 @@ function normalizeStoredRule(stored) {
   const rule = normalizeRule({ url: ruleAddress(stored), scope: 'section', enabled: stored.enabled,
     includeSubdomains: stored.includeSubdomains, includeRegionalDomains: stored.includeRegionalDomains,
     preset: stored.preset, includeSubpaths: stored.includeSubpaths, emphasizeSeparators: stored.emphasizeSeparators,
-    iconCdnOrigin: stored.iconCdnOrigin, attenuateIntenseBackgrounds: stored.attenuateIntenseBackgrounds,
+    iconCdnOrigin: stored.iconCdnOrigin,
     observedIconCdns: stored.observedIconCdns,
     paletteSeparatorEmphasis: stored.paletteSeparatorEmphasis });
   if (Number.isSafeInteger(stored.createdAt)) rule.createdAt = stored.createdAt;
@@ -199,7 +197,6 @@ export function normalizeRuleDefaults(input = {}) {
   }));
   return { scope: source.scope === 'section' ? 'section' : 'website',
     preset: CUSTOM_PRESETS.includes(source.preset) ? source.preset : 'native',
-    ...(source.attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
     emphasizeSeparators: isSeparatorEmphasis(source.emphasizeSeparators) ? source.emphasizeSeparators : false, domains };
 }
 
@@ -298,11 +295,8 @@ export class RuleManager {
       const existing = rules.find(entry => entry.id === rule.id);
       const createdAt = existing ? existing.createdAt : section?.createdAt ?? Date.now();
       const keepCdn = input.iconCdnOrigin === undefined && existing?.iconCdnOrigin;
-      const keepAttenuation = input.attenuateIntenseBackgrounds === undefined &&
-        (existing ?? section)?.attenuateIntenseBackgrounds;
       const replacement = { ...rule, ...(keepCdn ? { iconCdnOrigin: keepCdn } : {}),
         ...(existing?.observedIconCdns ? { observedIconCdns: existing.observedIconCdns } : {}),
-        ...(keepAttenuation ? { attenuateIntenseBackgrounds: true } : {}),
         ...(createdAt === undefined ? {} : { createdAt }) };
       const remaining = rules.filter(entry => entry.id !== replacedSectionId);
       if (!existing) return [...remaining, replacement];
@@ -385,8 +379,6 @@ export class RuleManager {
       else if (patch.preset === 'native') delete next.preset;
       if (patch.emphasizeSeparators === false) delete next.emphasizeSeparators;
       else if (isSeparatorEmphasis(patch.emphasizeSeparators)) next.emphasizeSeparators = patch.emphasizeSeparators;
-      if (patch.attenuateIntenseBackgrounds === true) next.attenuateIntenseBackgrounds = true;
-      else if (patch.attenuateIntenseBackgrounds === false) delete next.attenuateIntenseBackgrounds;
       const cdnOrigin = iconCdnOrigin(patch.iconCdnOrigin);
       if (patch.iconCdnOrigin === '') delete next.iconCdnOrigin;
       else if (cdnOrigin) next.iconCdnOrigin = cdnOrigin;

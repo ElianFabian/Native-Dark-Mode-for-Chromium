@@ -1,7 +1,7 @@
 {
   "dimSiteImagesAmount": "暗さの調整",
-  "dimSiteImages": "画像を暗くする",
-  "dimSiteImagesHelp": "すべてのサイトで大きな画像の明るさを抑えます。",
+  "dimSiteImages": "メディアを暗くする",
+  "dimSiteImagesHelp": "すべてのサイトで大きな画像や動画の明るさを抑えます。",
   "pauseRules": "すべてのルールを一時停止",
   "resumeRules": "ルールを再開",
   "rulesPaused": "保存済みのルールは一時停止中です。",
@@ -179,7 +179,5 @@
   "exportFullPrepared": "エクスポートの準備完了：ルール {rules} 件、ゴミ箱 {trash} 件、ルールの既定値。ブラウザーのダウンロードを確認してください。",
   "importTrashSaved": "ゴミ箱：追加 {added} 件、変更なし {skipped} 件。",
   "importDefaultsSaved": "ルールの既定値をインポートしました。",
-  "errorBackupSection": "バックアップの項目が無効か、利用できません。",
-  "attenuateIntenseBackgrounds": "鮮やかな背景を暗くする",
-  "attenuateIntenseBackgroundsHelp": "ネイティブ風モードで、広い範囲を占める鮮やかな背景に適用します。"
+  "errorBackupSection": "バックアップの項目が無効か、利用できません。"
 }

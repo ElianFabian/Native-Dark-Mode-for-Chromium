@@ -121,10 +121,9 @@ export async function launchBrowser(executable, { extensionDirectory = path.join
     const worker = await until(async () => (await targets()).find(t => t.type === 'service_worker' && t.url.endsWith('/background.js')), 'extension worker');
     let manager = await open(worker.url.replace('/background.js', '/options.html'));
     await until(() => manager.evaluate("document.readyState==='complete'"), 'extension manager');
-    const rule = async (url, theme, level = 'off', iconCdnOrigin, attenuateIntenseBackgrounds = false) => {
+    const rule = async (url, theme, level = 'off', iconCdnOrigin) => {
       const response = await manager.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ type: 'save', rule: { url, scope: 'section', enabled: theme !== 'source',
         preset: theme === 'source' ? 'chromium' : theme, emphasizeSeparators: level === 'off' ? false : level === 'medium' ? true : level,
-        attenuateIntenseBackgrounds,
         ...(iconCdnOrigin === undefined ? {} : { iconCdnOrigin }) } })})`);
       if (response?.error) throw Error(response.error);
     };

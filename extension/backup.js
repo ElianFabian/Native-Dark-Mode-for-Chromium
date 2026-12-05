@@ -31,7 +31,7 @@ function validateRule(input, index, version) {
       enabled: input.enabled, includeSubdomains: input.includeSubdomains,
       includeRegionalDomains: input.includeRegionalDomains, preset: input.preset, includeSubpaths: input.includeSubpaths,
       emphasizeSeparators: input.emphasizeSeparators, paletteSeparatorEmphasis: input.paletteSeparatorEmphasis,
-      attenuateIntenseBackgrounds: input.attenuateIntenseBackgrounds, observedIconCdns: input.observedIconCdns });
+      observedIconCdns: input.observedIconCdns });
   } catch { fail(); }
   const parsed = new URL(ruleAddress(input));
   if (parsed.host !== input.host.toLowerCase() || rule.path !== (input.path.replace(/\/+$/, '') || '/')) fail();
@@ -92,12 +92,11 @@ export function parseBackup(text) {
 }
 
 function backupRule({ host, path, enabled, includeSubdomains, includeRegionalDomains, includeSubpaths, createdAt, preset,
-  emphasizeSeparators, attenuateIntenseBackgrounds, observedIconCdns }) {
+  emphasizeSeparators, observedIconCdns }) {
   return { host, path, enabled, includeSubdomains,
     ...(includeSubpaths === false ? { includeSubpaths } : {}),
     ...(preset === undefined ? {} : { preset }),
     ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
-    ...(attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}),
     ...(observedIconCdns?.length ? { observedIconCdns: [...observedIconCdns] } : {}),
     ...(createdAt === undefined ? {} : { createdAt }),
     ...(includeRegionalDomains ? { includeRegionalDomains: true } : {}) };
@@ -106,7 +105,7 @@ function backupRule({ host, path, enabled, includeSubdomains, includeRegionalDom
 export function createBackup(rules, extras) {
   const document = {
     format: FORMAT,
-    version: extras || rules.some(rule => rule.attenuateIntenseBackgrounds === true || rule.observedIconCdns?.length) ? 4 :
+    version: extras || rules.some(rule => rule.observedIconCdns?.length) ? 4 :
       rules.some(rule => rule.includeSubpaths === false) ? 3 :
       rules.some(rule => rule.preset !== undefined || rule.emphasizeSeparators) ? 2 : 1,
     rules: rules.map(backupRule)

@@ -1085,6 +1085,485 @@ try {
       f['card-path'].stroke===source['card-path'].stroke && f['raster-nav'].filter==='none' &&
       f['font-action'].bg===source['font-action'].bg, 'widget icon source restored');
   });
+  await runCase('instagram-help-sprites', async () => {
+    const url = server.base + '/fixtures/diagnostics/instagram-help-sprites.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate',{url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('compass'))"), 'sprite fixture');
+    const targets = ['compass','key','abuse','phone','account','security','privacy','policies','other'];
+    const controls = ['disabled','denied','colored','readable'];
+    const read = () => page.evaluate(`(() => Object.fromEntries([...document.querySelectorAll('nav i')].map(node => {
+      const style = getComputedStyle(node), box = node.getBoundingClientRect();
+      return [node.id,{image:style.backgroundImage,geometry:[box.x,box.y,box.width,box.height],
+        filter:style.filter,offset:style.backgroundPosition,size:style.backgroundSize}];
+    })))()`);
+    const readContrast = async entry => {
+      const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const [x,y,w,h] = entry.geometry.map(Math.floor);
+      const at = (col,row) => [...pixels.subarray((row*width+col)*4,(row*width+col)*4+3),1];
+      const backing = at(x-4,y);
+      let peak = 1, visibleInk = 0;
+      for (let dy=0;dy<h;dy++) for (let dx=0;dx<w;dx++) {
+        const ratio = contrast(at(x+dx,y+dy),backing);
+        peak = Math.max(peak,ratio);
+        if (ratio>=3) visibleInk++;
+      }
+      return {peak,visibleInk};
+    };
+    const source = await sourcePaint(read,'filtered navigation sprite');
+    assert.equal(source.compass.offset,'0px -2924px');
+    assert.equal(source.compass.size,'auto');
+    assert.ok((await readContrast(source.compass)).visibleInk>30,'Original sprite must paint on the source page');
+    const adapted = facts => targets.every(id => facts[id].filter.startsWith(source[id].filter+' '));
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url,theme,level);
+      const facts = await settled(read,adapted,`${theme}/${level} filtered sprites`).catch(async error => {
+        const failing = await read();
+        const skipped = targets.filter(id => failing[id].filter === source[id].filter);
+        throw new Error(`${error.message}. Unchanged: ${skipped.join(', ')}`,{cause:error});
+      });
+      for (const id of controls) assert.deepEqual(facts[id],source[id],id);
+      for (const id of targets) {
+        assert.deepEqual({...facts[id],filter:source[id].filter},source[id]);
+        const pixels = await readContrast(facts[id]);
+        assert.ok(pixels.peak>=7 && pixels.visibleInk>30,`${id} must be readable: ${JSON.stringify(pixels)}`);
+      }
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:200,y:facts.compass.geometry[1]+12});
+      const hover = await settled(read,adapted,'hovered sprite');
+      assert.ok((await readContrast(hover.compass)).peak>=7);
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:500,y:0});
+      await page.evaluate("document.querySelector('#key').closest('[role=button]').focus()");
+      const focus = await settled(read,adapted,'focused sprite');
+      assert.ok((await readContrast(focus.key)).peak>=7);
+      await page.evaluate('document.activeElement.blur()');
+      results.push({case:'instagram-help-sprites',theme,level,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'restored sprite'),source);
+  });
+  await runCase('mail-row-generated-actions', async () => {
+    const url = server.base + '/fixtures/diagnostics/mail-row-generated-actions.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', {url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('row'))"), 'mail row fixture');
+    const read = () => page.evaluate(`(() => Object.fromEntries([...document.querySelectorAll('li')].map(node => {
+      const {x,y,width,height} = node.getBoundingClientRect();
+      const before = getComputedStyle(node, '::before'), after = getComputedStyle(node, '::after');
+      return [node.id,{box:[x,y,width,height],mask:before.maskImage,ink:before.backgroundColor,
+        image:after.backgroundImage,filter:after.filter,edge:after.borderTopColor}];
+    })))()`);
+    const ratios = async facts => {
+      const {data} = await page.send('Page.captureScreenshot', {format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const rgb = (x,y) => [...pixels.subarray((y*width+x)*4,(y*width+x)*4+3),1];
+      return ['archive','delete'].map(id => {
+        const [x,y] = facts[id].box.map(Math.floor);
+        return contrast(rgb(x+18,y+14),rgb(x+5,y+18));
+      });
+    };
+    const source = await sourcePaint(read, 'source mail row controls');
+    assert.ok((await ratios(source)).every(ratio => ratio >= 7), 'Authored dark glyphs contrast against the light row');
+    const adapted = facts => facts.archive.ink !== source.archive.ink &&
+      (facts.delete.image !== source.delete.image || facts.delete.filter !== source.delete.filter);
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url, theme, level);
+      const facts = await settled(read, adapted, `${theme}/${level} row actions`);
+      for (const id of ['disabled','decoration','outside']) {
+        assert.equal(facts[id].ink, source[id].ink, id);
+        assert.equal(facts[id].mask, source[id].mask, id);
+      }
+      assert.deepEqual(facts.archive.box, source.archive.box);
+      assert.deepEqual(facts.delete.box, source.delete.box);
+      assert.equal(facts.archive.mask, source.archive.mask);
+      assert.equal(facts.archive.edge, source.archive.edge);
+      assert.ok((await ratios(facts)).every(ratio => ratio >= 3), 'Resting glyph contrast');
+      await page.send('Input.dispatchMouseEvent', {type:'mouseMoved',x:facts.archive.box[0]+18,y:facts.archive.box[1]+18});
+      assert.ok((await ratios(await settled(read, adapted, 'hovered row actions'))).every(ratio => ratio >= 3), 'Hovered glyph contrast');
+      await page.send('Input.dispatchMouseEvent', {type:'mouseMoved',x:900,y:0});
+      await page.evaluate("document.getElementById('row').focus()");
+      assert.ok((await ratios(await settled(read, adapted, 'focused row actions'))).every(ratio => ratio >= 3), 'Focused glyph contrast');
+      await page.evaluate('document.activeElement.blur()');
+      results.push({case:'mail-row-generated-actions',theme,level,passed:true});
+    }
+    await browser.rule(url, 'source');
+    assert.deepEqual(await sourcePaint(read, 'restored mail row controls'), source);
+  });
+  await runCase('mail-sidebar-label-ink', async () => {
+    const url = server.base + '/fixtures/diagnostics/mail-sidebar-label-ink.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', {url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('clipped'))"), 'sidebar label fixture');
+    const read = () => page.evaluate(`(() => Object.fromEntries([...document.querySelectorAll('.tag')].map(node => {
+      const {x,y,width,height} = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return [node.id,{box:[x,y,width,height],mask:style.maskImage,shape:style.clipPath,ink:style.backgroundColor}];
+    })))()`);
+    const ratios = async facts => {
+      const {data} = await page.send('Page.captureScreenshot', {format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const rgb = (x,y) => [...pixels.subarray((y*width+x)*4,(y*width+x)*4+3),1];
+      return ['clipped','masked'].map(id => {
+        const [x,y] = facts[id].box.map(Math.floor);
+        assert.deepEqual(rgb(x+1,y+1),rgb(x-2,y+1),`${id} keeps transparent corners`);
+        return contrast(rgb(x+9,y+10),rgb(x+1,y+1));
+      });
+    };
+    const original = await sourcePaint(read,'authored sidebar label fill');
+    assert.equal(original.clipped.ink,'rgb(255, 255, 255)');
+    assert.equal(original.masked.ink,original.clipped.ink);
+    assert.deepEqual(original.clipped.box.slice(2),[20,20]);
+    assert.ok((await ratios(original)).every(ratio=>ratio>=7));
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url,theme,level);
+      const facts = await settled(read,f=>f.tile.ink!==original.tile.ink,`${theme}/${level} sidebar darkening`);
+      for (const id of ['clipped','masked','colored']) assert.deepEqual(facts[id],original[id],id);
+      assert.notEqual(facts.decoration.ink,original.decoration.ink);
+      assert.ok((await ratios(facts)).every(ratio=>ratio>=4.5));
+      const [x,y] = facts.clipped.box;
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+10,y:y+10});
+      await page.evaluate("document.querySelector('a').focus()");
+      assert.ok((await ratios(await read())).every(ratio=>ratio>=4.5));
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:900,y:0});
+      await page.evaluate('document.activeElement.blur()');
+      results.push({case:'mail-sidebar-label-ink',theme,level,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'restored sidebar labels'),original);
+  });
+  await runCase('lidl-inline-mask', async () => {
+    const url = server.base + '/fixtures/diagnostics/lidl-inline-mask.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', {url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('delivery'))"), 'inline mask fixture');
+    const read = () => page.evaluate(`(() => Object.fromEntries([...document.querySelectorAll('p > span')].map(node => {
+      const {x,y,width,height} = node.getBoundingClientRect(), style = getComputedStyle(node);
+      return [node.id,{box:[x,y,width,height],mask:style.maskImage,size:style.maskSize,ink:style.backgroundColor}];
+    })))()`);
+    const glyphContrast = async entry => {
+      const {data} = await page.send('Page.captureScreenshot', {format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const [x,y,w,h] = entry.box.map(Math.floor);
+      const rgb = (x,y) => [...pixels.subarray((y*width+x)*4,(y*width+x)*4+3),1];
+      const backing = rgb(x-4,y);
+      let peak = 1;
+      for (let dy=0;dy<h;dy++) for (let dx=0;dx<w;dx++) peak = Math.max(peak,contrast(rgb(x+dx,y+dy),backing));
+      return peak;
+    };
+    const source = await sourcePaint(read, 'Lidl authored mask');
+    assert.equal(source.delivery.size,'20px 20px');
+    assert.deepEqual(source.delivery.box.slice(2),[20,20]);
+    assert.equal(source.delivery.ink,'rgb(30, 33, 36)');
+    assert.ok(await glyphContrast(source.delivery) >= 7, 'Original SVG renders against the light background');
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url, theme, level);
+      const facts = await settled(read, facts => color(facts.delivery.ink)[0] >= 128, `${theme}/${level} inline glyph ink`);
+      for (const id of ['delivery','disabled','artwork']) {
+        assert.deepEqual({...facts[id],ink:source[id].ink},source[id]);
+      }
+      assert.ok(color(facts.disabled.ink)[0] < 128 && color(facts.artwork.ink)[0] < 128, 'No glyph brightening on disabled or large masks');
+      assert.ok(await glyphContrast(facts.delivery) >= 4.5, 'Rendered SVG glyph contrast');
+      results.push({case:'lidl-inline-mask',theme,level,passed:true});
+    }
+    await browser.rule(url, 'source');
+    assert.deepEqual(await sourcePaint(read, 'Lidl restored mask'), source);
+  });
+  await runCase('lidl-product-controls', async () => {
+    const url = server.base + '/fixtures/diagnostics/lidl-product-controls.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', {url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('status'))"), 'Lidl product fixtures');
+    const read = () => page.evaluate(`(() => {
+      const readBox = node => {const {x,y,width,height}=node.getBoundingClientRect();return [x,y,width,height]};
+      const frame = document.getElementById('stepper'), style = getComputedStyle(frame);
+      const glyphs = Object.fromEntries(['hanger','plus','minus','outside'].map(id=>{
+        const node=document.getElementById(id), svg=node.querySelector('svg')||node;
+        const button=svg.closest('button');
+        return [id,{box:readBox(svg),path:svg.querySelector('path').getAttribute('d'),
+          fill:getComputedStyle(svg.querySelector('path')).fill,filter:getComputedStyle(svg).filter,
+          disabled:button?.disabled??null,opacity:button?getComputedStyle(button).opacity:null}];
+      }));
+      return {box:readBox(frame),border:style.borderTopColor,width:style.borderTopWidth,radius:style.borderTopLeftRadius,
+        fill:style.backgroundColor,status:getComputedStyle(document.getElementById('status')).borderTopColor,
+        focus:getComputedStyle(frame,'::before').borderTopColor,glyphs};
+    })()`);
+    const captured = async facts => {
+      const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const at = (x,y) => [...pixels.subarray((y*width+x)*4,(y*width+x)*4+3),1];
+      return Object.fromEntries(['hanger','plus','minus'].map(id=>{
+        const [x,y,w,h]=facts.glyphs[id].box.map(Math.floor), backing=at(x,y);
+        let peak=1;
+        for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++)peak=Math.max(peak,contrast(at(x+dx,y+dy),backing));
+        return [id,peak];
+      }));
+    };
+    const source = await sourcePaint(read, 'Lidl source controls');
+    assert.equal(source.border,'rgb(140, 150, 161)');
+    assert.equal(source.glyphs.plus.fill,'rgb(99, 109, 121)');
+    assert.deepEqual(source.glyphs.plus.box.slice(2),[22,22]);
+    assert.equal(source.glyphs.plus.opacity,'0.5');
+    assert.ok((await captured(source)).hanger>=7);
+    const frameContrast = facts => contrast(color(facts.border),color(facts.fill));
+    for (const theme of ['chromium','soft','contrast']) {
+      let off;
+      for (const level of ['off','maximum']) {
+        await browser.rule(url,theme,level);
+        const facts = await settled(read,facts=>facts.glyphs.plus.fill!==source.glyphs.plus.fill &&
+          facts.glyphs.minus.fill!==source.glyphs.minus.fill && frameContrast(facts)>=2.45,`${theme}/${level} quantity paint`);
+        if (level==='off') off=frameContrast(facts);
+        else assert.ok(frameContrast(facts)>off+.25);
+        assert.deepEqual(facts.box,source.box);
+        assert.equal(facts.width,source.width);
+        assert.equal(facts.radius,source.radius);
+        assert.equal(facts.focus,source.focus);
+        const [red,green,blue]=color(facts.status);
+        assert.ok(red>green+60&&red>blue+60,'Colored status border retains its polarity');
+        assert.deepEqual(facts.glyphs.outside,source.glyphs.outside);
+        for(const id of ['hanger','plus','minus']) {
+          const glyph=facts.glyphs[id],original=source.glyphs[id];
+          assert.deepEqual({...glyph,fill:original.fill,filter:original.filter},original,id);
+        }
+        for (const id of ['plus','minus']) {
+          const glyph=facts.glyphs[id], backing=color(facts.fill);
+          const ink=[...color(glyph.fill).slice(0,3),Number(glyph.opacity)];
+          assert.ok(contrast(composite(ink,backing),backing)>=3.4,id+' composited disabled ink');
+        }
+        // The 22px-wide minus is a single 1.1 CSS-pixel stroke. A fractional
+        // line position can split its coverage between two device rows.
+        const ratios=await captured(facts);
+        assert.ok(ratios.hanger>=4.5 && ratios.plus>=2.6 && ratios.minus>=1.8,JSON.stringify({theme,level,ratios}));
+        await page.evaluate("document.getElementById('quantity').disabled=false; document.getElementById('quantity').focus()");
+        await until(()=>page.evaluate("getComputedStyle(document.getElementById('stepper'),'::before').borderTopColor==='rgb(0, 80, 170)'"),'authored focus frame');
+        await page.evaluate("document.getElementById('quantity').blur(); document.getElementById('quantity').disabled=true");
+        results.push({case:'lidl-product-controls',theme,level,passed:true});
+      }
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'Lidl restored controls'),source);
+  });
+  await runCase('docs-copy-menu-sprite', async () => {
+    const url = server.base + '/fixtures/diagnostics/docs-copy-menu-sprite.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', {url});
+    await until(() => page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('copy'))"), 'copy icon fixture');
+    const read = () => page.evaluate(`(() => Object.fromEntries(['copy','language','outside'].map(id=>{
+      const host=document.querySelector('#'+id+' .docs-icon'), child=host.firstElementChild, css=getComputedStyle(child);
+      const {x,y,width,height}=host.getBoundingClientRect();
+      return [id,{box:[x,y,width,height],position:getComputedStyle(host).position,filter:getComputedStyle(host).filter,
+        opacity:css.opacity,content:css.content,mask:css.maskImage,left:css.left,top:css.top}];
+    })))()`);
+    const glyphContrast = async entry => {
+      const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const [x,y,w,h]=entry.box.map(Math.floor);
+      const at = (col,row) => [...pixels.subarray((row*width+col)*4,(row*width+col)*4+3),1];
+      const backing=at(x-2,y);
+      let peak=1;
+      for (let dy=0;dy<h;dy++) for(let dx=0;dx<w;dx++) peak=Math.max(peak,contrast(at(x+dx,y+dy),backing));
+      return peak;
+    };
+    const source=await sourcePaint(read,'Docs copy source');
+    assert.deepEqual(source.copy.box.slice(2),[21,21]);
+    assert.equal(source.copy.left,'-1052px');
+    assert.equal(source.language.left,'-3406px');
+    assert.equal(source.copy.position,'absolute');
+    assert.ok(await glyphContrast(source.copy)>=4.5,'The original crop draws a dark glyph on the light menu');
+    for (const theme of ['chromium','soft','contrast']) for(const level of ['off','maximum']) {
+      await browser.rule(url,theme,level);
+      const facts=await settled(read,facts=>['copy','language'].every(id=>facts[id].filter!=='none'),`${theme}/${level} menu glyph crops`);
+      assert.deepEqual(facts.outside,source.outside);
+      for (const id of ['copy','language']) {
+        assert.deepEqual({...facts[id],filter:source[id].filter},source[id]);
+        assert.ok(await glyphContrast(facts[id])>=4.5,id+' rendered menu glyph');
+        await page.evaluate(`document.getElementById('${id}').focus()`);
+        const focused=await settled(read,facts=>facts[id].mask!=='none' && facts[id].filter==='none',id+' authored highlight mask');
+        assert.equal(focused[id].left,source[id].left);
+        assert.ok(await glyphContrast(focused[id])>=3,id+' highlighted menu glyph');
+        await page.evaluate(`document.getElementById('${id}').blur()`);
+      }
+      assert.equal(await page.evaluate("document.getElementById('language').getAttribute('aria-expanded')"),'false');
+      results.push({case:'docs-copy-menu-sprite',theme,level,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'Docs restored original crop'),source);
+  });
+  await runCase('mail-row-selection-icons', async () => {
+    const url = server.base + '/fixtures/diagnostics/mail-row-selection-icons.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', {url});
+    await until(()=>page.evaluate("document.readyState==='complete' && document.querySelector('#star img')?.naturalWidth===1"),'mail row source');
+    const read = () => page.evaluate(`(() => Object.fromEntries(['checkbox','star','image-star','opaque','disabled','selected'].map(id=>{
+      const host=document.getElementById(id), node=host.querySelector('.box')||host;
+      const style=getComputedStyle(node), pseudo=getComputedStyle(node,'::before'), {x,y,width,height}=node.getBoundingClientRect();
+      const paint=host.matches('.image-star')?getComputedStyle(host.firstElementChild):pseudo;
+      return [id,{box:[x,y,width,height],border:parseFloat(style.borderTopWidth)>0?style.borderTopColor:null,width:style.borderTopWidth,
+        opacity:getComputedStyle(host).opacity,pseudoOpacity:paint.opacity,filter:paint.filter,image:paint.backgroundImage,
+        state:host.getAttribute('aria-checked')??host.getAttribute('aria-pressed'),
+        source:host.querySelector('img')?.src??null}];
+    })))()`);
+    const glyphs = async facts => {
+      const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const at = (col,row) => [...pixels.subarray((row*width+col)*4,(row*width+col)*4+3),1];
+      return Object.fromEntries(['checkbox','star','image-star','opaque','selected'].map(id=>{
+        const [x,y,w,h]=facts[id].box.map(Math.floor), backing=at(x-2,y);
+        let peak=1, warm=0;
+        for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++){
+          const pixel=at(x+dx,y+dy);
+          peak=Math.max(peak,contrast(pixel,backing));
+          if(pixel[0]>pixel[2]+30)warm++;
+        }
+        return [id,{peak,warm}];
+      }));
+    };
+    const source=await sourcePaint(read,'mail checkbox and star');
+    const original=await glyphs(source);
+    assert.ok(original.checkbox.peak<2 && original.star.peak<2 && original['image-star'].peak<2 &&
+      original.opaque.peak>4 && original.selected.warm>20);
+    const adapted = facts => facts.checkbox.border!==source.checkbox.border &&
+      facts.star.filter!=='none' && facts['image-star'].filter!=='none';
+    for (const theme of ['chromium','soft','contrast']) for(const level of ['off','maximum']) {
+      await browser.rule(url,theme,level);
+      const facts=await settled(read,adapted,`${theme}/${level} row selection glyphs`);
+      assert.deepEqual(facts.selected,source.selected);
+      assert.deepEqual(facts.opaque,source.opaque);
+      assert.equal(facts.disabled.box[2],source.disabled.box[2]);
+      for (const id of ['checkbox','star','image-star']) {
+        assert.deepEqual({...facts[id],border:source[id].border,filter:source[id].filter},source[id],id);
+      }
+      const pixels=await glyphs(facts);
+      assert.ok(pixels.checkbox.peak>=2.7 && pixels.star.peak>=3 && pixels['image-star'].peak>=3 && pixels.selected.warm>20,
+        JSON.stringify({theme,level,pixels,checkbox:facts.checkbox}));
+      const toggle = "['checkbox','star','image-star'].forEach(id=>document.getElementById(id).click())";
+      await page.evaluate(toggle);
+      const selected=await settled(read,facts=>facts.checkbox.state==='true' &&
+        ['star','image-star'].every(id=>facts[id].state==='true' && facts[id].filter==='none'),'checked and starred state');
+      const marked=await glyphs(selected);
+      assert.ok(marked.star.warm>20 && marked['image-star'].warm>20);
+      await page.evaluate(toggle);
+      await settled(read,adapted,'restored neutral row controls');
+      results.push({case:'mail-row-selection-icons',theme,level,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'restored authored row selection'),source);
+  });
+  await runCase('mail-navigation-icons', async () => {
+    const url = server.base + '/fixtures/diagnostics/mail-navigation-icons.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate',{url});
+    await until(()=>page.evaluate("document.getElementById('older')?.firstElementChild.nextElementSibling.naturalWidth===1"),'mail navigation images');
+    const rowActions = ['archive','delete','unread','snooze'];
+    const positive = ['newer','older','overflow','select',...rowActions];
+    const read = () => page.evaluate(`(() => Object.fromEntries(${JSON.stringify([...positive,'opaque','decorative','disabled-action'])}.map(id=>{
+      const control = document.getElementById(id), image=control.matches('li') ? control : control.querySelector('img,.overflow-glyph');
+      const s=getComputedStyle(image);
+      const {x,y,width,height}=image.getBoundingClientRect();
+      return [id,{box:[x,y,width,height],opacity:s.opacity,filter:s.filter,image:s.backgroundImage,
+        position:s.backgroundPosition,size:s.backgroundSize,disabled:control.getAttribute('aria-disabled')}];
+    })))()`);
+    const pixels = async facts => {
+      const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const at = (col,row) => [...pixels.subarray((row*width+col)*4,(row*width+col)*4+3),1];
+      return positive.map(id=>{
+        const [x,y,w,h]=facts[id].box.map(Math.floor), backing=at(x+w-1,y);
+        let peak=1;
+        for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++)peak=Math.max(peak,contrast(at(x+dx,y+dy),backing));
+        return peak;
+      });
+    };
+    const revealRow = async () => {
+      const [x,y] = await page.evaluate("(() => { const r=document.getElementById('mail-row').getBoundingClientRect(); return [r.x+15,r.y+15]; })()");
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+      await until(async ()=>(await read()).archive.box[2]===20,'hover reveals mail row glyphs');
+    };
+    await revealRow();
+    const original = await sourcePaint(read,'original pager sprites');
+    assert.ok(original.newer.image.includes('mail-chevron-left.png'));
+    assert.ok(original.older.image.includes('mail-chevron-right.png'));
+    assert.equal(original.newer.opacity,'0.43');
+    assert.deepEqual(original.newer.box.slice(2),[20,20]);
+    assert.ok(original.overflow.image.includes('mail-overflow.png'));
+    assert.deepEqual(original.overflow.box.slice(2),[20,20]);
+    assert.ok(original.select.image.includes('mail-arrow_drop_down.png'));
+    for (const id of rowActions) assert.deepEqual(original[id].box.slice(2),[20,20]);
+    assert.ok((await pixels(original)).every(ratio=>ratio<1.6));
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:900,y:0});
+      await browser.rule(url,theme,level);
+      await revealRow();
+      const adapted = f=>positive.every(id=>f[id].filter!=='none');
+      const facts=await settled(read,adapted,`${theme}/${level} pager and toolbar glyphs`);
+      for (const id of positive) assert.deepEqual({...facts[id],filter:'none',opacity:original[id].opacity},original[id]);
+      for (const id of ['opaque','decorative','disabled-action']) assert.deepEqual(facts[id],original[id]);
+      assert.ok(Number(facts.newer.opacity) >= 0.43 && Number(facts.older.opacity) > Number(facts.newer.opacity));
+      const [disabled,enabled,...otherIcons]=await pixels(facts);
+      assert.ok(disabled>=2.4 && enabled>=2.8 && enabled>disabled,JSON.stringify({theme,level,disabled,enabled}));
+      assert.ok(otherIcons.every(ratio=>ratio>=3),JSON.stringify({theme,level,otherIcons}));
+      await page.evaluate("document.getElementById('mail-row').focus()");
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:900,y:0});
+      const focusedRow = await settled(read,adapted,'keyboard-focused row actions');
+      assert.ok((await pixels(focusedRow)).slice(-rowActions.length).every(ratio=>ratio>=3));
+      const [x,y]=facts.overflow.box;
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+10,y:y+10});
+      await page.evaluate("document.getElementById('overflow').focus()");
+      assert.ok((await pixels(await settled(read,f=>f.overflow.filter!=='none','hovered and focused overflow')))[2]>=3);
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:900,y:0});
+      await page.evaluate('document.activeElement.blur()');
+      results.push({case:'mail-navigation-icons',theme,level,passed:true});
+    }
+    await browser.rule(url,'source');
+    await revealRow();
+    assert.deepEqual(await sourcePaint(read,'restored pager icons'),original);
+  });
+  await runCase('mail-footer-contrast', async () => {
+    const url = server.base + '/fixtures/diagnostics/mail-footer-contrast.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate',{url});
+    await until(()=>page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('footer'))"),'footer fixture');
+    const read = () => page.evaluate(`(() => {
+      const readNode = id => {
+        const node=document.getElementById(id), style=getComputedStyle(node), box=node.getBoundingClientRect();
+        return {box:[box.x,box.y,box.width,box.height],ink:style.webkitTextFillColor,
+          fill:style.backgroundColor,image:style.backgroundImage};
+      };
+      return Object.fromEntries(['veil','footer','storage','terms','activity','details','photo-label','opaque-label'].map(id=>[id,readNode(id)]));
+    })()`);
+    const text = ['storage','terms','activity','details'];
+    const original = await sourcePaint(read,'original footer');
+    assert.ok(original.footer.image.includes('/cors/diagnostics/site-assets/mail-footer-blank.png'));
+    assert.equal(original.veil.fill,'rgba(255, 255, 255, 0.8)');
+    assert.ok(text.every(id=>original[id].ink==='rgb(95, 99, 104)'));
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await browser.rule(url,theme,level);
+      const facts = await settled(read,f=>{
+        const layer = color(f.veil.fill);
+        const brightest = composite(layer,[255,255,255,1]);
+        return contrast([255,255,255,1],brightest)>=4.5 &&
+          text.every(id => contrast(color(f[id].ink),brightest)>=4.5);
+      },`${theme}/${level} footer above wallpaper`);
+      assert.equal(facts.footer.image,original.footer.image);
+      for (const id of text) assert.deepEqual(facts[id].box,original[id].box);
+      if (theme==='chromium') {
+        assert.equal(facts.veil.fill,'rgba(18, 18, 18, 0.8)');
+        assert.equal(facts['photo-label'].ink,original['photo-label'].ink,'Unverified image retains its own ink');
+      }
+      results.push({case:'mail-footer-contrast',theme,level,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'restored footer'),original);
+    const blocked = url + '?blocked';
+    await browser.rule(blocked,'chromium');
+    await page.send('Page.navigate',{url:blocked});
+    await until(()=>page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('footer'))"),'footer without CORS');
+    await settled(read,f=>{
+      if (!f.footer.image.includes('/fixtures/diagnostics/site-assets/mail-footer-blank.png') ||
+          f.veil.fill!=='rgba(18, 18, 18, 0.8)') return false;
+      const brightest=composite(color(f.veil.fill),[255,255,255,1]);
+      return ['storage','activity','details'].every(id=>contrast(color(f[id].ink),brightest)>=4.5);
+    },'footer text outside the image can be repaired even when pixels are unavailable');
+  });
   await runCase('android-header-contrast', async () => {
     const url = server.base + '/fixtures/diagnostics/android-header-contrast.html';
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
@@ -1352,7 +1831,7 @@ try {
   });
   await runCase('primeit-intranet-canvas', async () => {
     const base = server.base + '/fixtures/diagnostics/primeit-intranet-canvas.html';
-    const green = 'rgb(98, 232, 30)', toned = 'rgb(42, 70, 28)', clear = 'rgba(0, 0, 0, 0)';
+    const green = 'rgb(98, 232, 30)', toned = 'rgb(47, 82, 30)', clear = 'rgba(0, 0, 0, 0)';
     const themes = ['chromium', 'soft', 'contrast'];
     const levels = ['off', 'maximum'];
     const read = () => page.evaluate(`(() => {
@@ -1408,14 +1887,9 @@ try {
         throw Error('Login canvas source or overlay changed: '+JSON.stringify(source));
       }
       await checkPixels(source,[green,separate?source.root:green]);
-      if (variant === 'body') {
-        await browser.rule(url,'chromium');
-        const off = await settled(read, f => f.body===green && f.panelImage==='none', 'login canvas attenuation defaults to off');
-        await checkPixels(off,[green,green]);
-      }
       for (const theme of themes) {
         for (const level of levels) {
-          await browser.rule(url,theme,level,undefined,theme==='chromium');
+          await browser.rule(url,theme,level);
           const facts = await settled(read, f => preserved(f) && f.panelImage==='none' && color(f.panelFill)?.[0]<60 &&
             f.inks.every(ink=>contrast(color(ink),color(f.panelFill))>=4.5) &&
             (theme==='chromium' ? unchanged(f) && (inRoot ? f.root===toned && f.body===clear :
@@ -1426,11 +1900,6 @@ try {
           });
           if (theme==='chromium') await checkPixels(facts,[separate?green:toned,separate?facts.root:toned]);
           else await checkPixels(facts,[facts.body,variant==='body'?facts.body:facts.root],color(facts.scrim[0]));
-        }
-        if (theme==='chromium' && variant==='body') {
-          await browser.rule(url,theme,'off');
-          const off = await settled(read, f => f.body===green && f.panelImage==='none', 'login canvas attenuation switches off');
-          await checkPixels(off,[green,green]);
         }
       }
       await browser.rule(url,'source');
@@ -1483,29 +1952,31 @@ try {
     assert.ok(new Set(sourcePixels.banner.map(String)).size >= 2,'Source stripe must be visible');
     for (const level of ['off','maximum']) {
       await browser.rule(url,'chromium',level);
-      const off = await settled(read,f=>f.board.fill==='rgb(18, 18, 18)' && f.banner.blend==='normal','banner attenuation off');
-      const offPixels = await capture(off);
-      assert.deepEqual(offPixels,sourcePixels);
-      await browser.rule(url,'chromium',level,undefined,true);
-      const on = await settled(read,f=>f.banner.blend==='multiply','banner attenuation on');
+      const on = await settled(read,f=>f.board.fill==='rgb(18, 18, 18)' && f.banner.blend==='multiply','automatic banner attenuation');
       const onPixels = await capture(on);
       assert.equal(on.banner.image,source.banner.image);
       assert.equal(on.banner.repeat,source.banner.repeat);
       assert.equal(on.banner.size,source.banner.size);
       assert.deepEqual(on.banner.box,source.banner.box);
-      assert.deepEqual(on.board,off.board);
-      assert.deepEqual(on.action,off.action);
-      assert.deepEqual(onPixels.single,offPixels.single);
-      assert.deepEqual(onPixels.compact,offPixels.compact);
-      assert.ok(Math.max(...onPixels.banner.flat())<80,'Enabled background should be dark');
+      assert.deepEqual(on.board.box,source.board.box);
+      assert.deepEqual(on.action.box,source.action.box);
+      assert.equal(on.action.fill,source.action.fill);
+      assert.deepEqual(onPixels.single,sourcePixels.single);
+      assert.deepEqual(onPixels.compact,sourcePixels.compact);
+      const peak = Math.max(...onPixels.banner.flat());
+      assert.ok(peak >= 70 && peak <= 80,'The banner dims with a moderate multiplier');
       assert.ok(new Set(onPixels.banner.map(String)).size>=2,'The dimmed stripe must remain visible');
-      await browser.rule(url,'chromium',level);
-      const restored = await settled(read,f=>f.banner.blend==='normal','banner attenuation turned off');
-      assert.deepEqual(await capture(restored),offPixels);
       results.push({case:'booth-repeating-banner',theme:'chromium',level,passed:true});
     }
+    for (const theme of ['soft','contrast']) {
+      await browser.rule(url,theme);
+      const alternate = await settled(read,f=>f.board.fill!==source.board.fill && f.banner.blend==='normal',theme+' keeps the original texture');
+      assert.deepEqual(await capture(alternate),sourcePixels);
+    }
     await browser.rule(url,'source');
-    assert.deepEqual(await sourcePaint(read,'restored repeating banner'),source);
+    const restored = await sourcePaint(read,'restored repeating banner');
+    assert.deepEqual(restored,source);
+    assert.deepEqual(await capture(restored),sourcePixels);
   });
   await runCase('aliexpress-wordmark', async () => {
     const url = server.base + '/fixtures/diagnostics/aliexpress-wordmark.html';

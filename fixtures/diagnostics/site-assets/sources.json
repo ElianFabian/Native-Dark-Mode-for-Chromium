@@ -1,5 +1,77 @@
 [
   {
+    "file": "mail-overflow.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/2x/more_vert_baseline_nv700_20dp.png",
+    "bytes": 159,
+    "sha256": "0124e7127eba5c75201d2ec638767ed42ea25d05cb29d216c9e2eb8d13415b21",
+    "provenance": "Original public 40px Gmail overflow art. The local fixture matches the reported compact nested button structure. The exact live resource and opacity are pending.",
+    "retrieved": "2026-12-05"
+  },
+  {
+    "file": "mail-chevron-left.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/1x/chevron_left_baseline_nv700_20dp.png",
+    "bytes": 101,
+    "sha256": "118a738a473dabc75dcf07f2b3b4f10c76849ddecf8e570b7cf36ee68dcab0c5",
+    "provenance": "Original public 20px Gmail chevron with eight near-opaque pixels. The CDN authorizes Gmail via CORS.",
+    "retrieved": "2026-12-05"
+  },
+  {
+    "file": "mail-chevron-right.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/1x/chevron_right_baseline_nv700_20dp.png",
+    "bytes": 103,
+    "sha256": "5d0c2767378321dd3bfc5c97ca19190fe145b0b52f804a598d03fbb20d19f8b7",
+    "provenance": "Original public 20px Gmail chevron with eight near-opaque pixels. The CDN authorizes Gmail via CORS.",
+    "retrieved": "2026-12-05"
+  },
+  {
+    "file": "mail-footer-blank.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/rfr/blank_1x.png",
+    "bytes": 72,
+    "sha256": "15d5a3d425c66ca255a58737385d60c8024e88617b8616e0dfd4bdc866322005",
+    "provenance": "Original public 20px PNG from the reporter's footer. The CDN returns Access-Control-Allow-Origin: https://mail.google.com for the Gmail origin.",
+    "retrieved": "2026-12-05"
+  },
+  {
+    "file": "mail-archive.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/1x/archive_baseline_nv700_20dp.png",
+    "bytes": 226,
+    "sha256": "be5acee20401ece1f6e963c59a17b440b6f5e4424c72f5ffb27b1e71b4633874",
+    "provenance": "Public 20px Gmail art matching the reported glyph shape. The screenshot truncates the resource path; the local reproduction uses this matching public variant.",
+    "retrieved": "2026-12-05"
+  },
+  {
+    "file": "mail-delete.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/1x/delete_baseline_nv700_20dp.png",
+    "bytes": 135,
+    "sha256": "0b2205fa60a42154bad2575df1856e962cc3afe5b8107b8b94b615f56197b034",
+    "provenance": "Public 20px Gmail art matching the reported glyph shape. The screenshot truncates the resource path; the local reproduction uses this matching public variant.",
+    "retrieved": "2026-12-05"
+  },
+  {
+    "file": "mail-mark_email_unread.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/1x/mark_email_unread_baseline_nv700_20dp.png",
+    "bytes": 250,
+    "sha256": "d6582489d97f4329cd8d7fe5faf01d61d3cda3fd3f0cb14fe11bc15f824b5d54",
+    "provenance": "Public 20px Gmail art matching the reported glyph shape. The screenshot truncates the resource path; the local reproduction uses this matching public variant.",
+    "retrieved": "2026-12-05"
+  },
+  {
+    "file": "mail-schedule.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/1x/schedule_baseline_nv700_20dp.png",
+    "bytes": 336,
+    "sha256": "4286f85016f53bbafbebce9a587965b002bc517913bc5797ecd05dd1c9b299b7",
+    "provenance": "Public 20px Gmail art matching the reported glyph shape. The screenshot truncates the resource path; the local reproduction uses this matching public variant.",
+    "retrieved": "2026-12-05"
+  },
+  {
+    "file": "mail-arrow_drop_down.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/1x/arrow_drop_down_baseline_nv700_20dp.png",
+    "bytes": 102,
+    "sha256": "11431f800fc39b77351f06fdd5002ab1fdb8ce76be704a38f6e7b68f63a75469",
+    "provenance": "Public 20px Gmail art matching the reported glyph shape. The screenshot truncates the resource path; the local reproduction uses this matching public variant.",
+    "retrieved": "2026-12-05"
+  },
+  {
     "file": "luma-card-artwork.jpg",
     "url": "https://lumasworkshop.com/res/linkbox_discord.jpg",
     "bytes": 463008,
@@ -582,5 +654,29 @@
     "sha256": "9a8492a580bf85d3e98ae8861fbd45567e5a1f83eeafcf9574da0399d5f602ab",
     "provenance": "Public asset, original bytes",
     "retrieved": "2026-11-28"
+  },
+  {
+    "file": "instagram-help-icons.webp",
+    "url": "https://static.xx.fbcdn.net/rsrc.php/yb/r/RuplHwewh1p.webp",
+    "bytes": 42566,
+    "sha256": "fd1d989461208363415857b0978ebd1b93f8bff006a5599b660a4b2a1ddad0e7",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-12-04"
+  },
+  {
+    "file": "lidl-post-man.svg",
+    "url": "https://www.lidl.es/cdn/assets/icons/2.0.0/missing/lidl_icon_post-man.svg",
+    "bytes": 1759,
+    "sha256": "d352c920f643b88e171cb8fb36a00faabf9c92c3e589bbb747f73155fc997c4b",
+    "provenance": "Public asset, original bytes",
+    "retrieved": "2026-12-04"
+  },
+  {
+    "file": "docs-copy-menu-sprite.svg",
+    "url": "https://ssl.gstatic.com/docs/common/material_common_sprite1070_gm3_grey_medium.svg",
+    "bytes": 826263,
+    "sha256": "e5971f63cb0ae9eff1fcdd9af74ec8ecf61fcc05fbc04791c1595602e4db67b0",
+    "provenance": "Original public Google Docs menu CSS content sprite, with the copy crop at (-1052,0) in a 21px square viewport. The same source is a mask in the highlighted state.",
+    "retrieved": "2026-12-05"
   }
 ]

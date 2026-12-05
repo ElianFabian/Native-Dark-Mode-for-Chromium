@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mail footer · transparent PNG over a layered canvas</title>
+<style>
+  body { margin: 24px; font: 16px system-ui; background: #444; }
+  .wallpaper { position: absolute; inset: 0; pointer-events: none; background: url(site-image-dimming.svg) center / cover no-repeat; }
+  .canvas-veil { position: relative; background: rgb(255 255 255 / .8); padding: 18px; margin-block-end: 16px; }
+  [role="contentinfo"] { background: url(site-assets/mail-footer-blank.png) center / 20px auto no-repeat; }
+  .columns { display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; }
+  .columns > div:nth-child(2) { text-align: center; }
+  .columns > div:nth-child(3) { text-align: end; }
+  .muted, .muted a { color: #5f6368; }
+  .storage-meter { height: 5px; background: #d3d5d8; border-radius: 6px; margin-block-end: 6px; }
+  .storage-meter > span { display: block; width: 3%; height: 100%; background: #646970; }
+  .photo { background: url(site-image-dimming.svg) center / cover no-repeat; padding: 12px; }
+  .light { background-color: #fafafa; }
+</style>
+<div class="wallpaper" aria-hidden="true"></div>
+<div class="canvas-veil" id="veil">
+  <div><div><div><div><div>
+    <div role="contentinfo" id="footer">
+      <div class="columns">
+        <div><div><a href="#storage">
+          <div class="storage-meter"><span></span></div>
+          <div><div class="muted" id="storage"><span dir="ltr">3%</span> of <span dir="ltr">15 GB</span> used</div></div>
+        </a></div></div>
+        <div><div class="muted"><a id="terms" href="#terms">Terms</a> · <a href="#privacy">Privacy</a> · <a href="#policy">Program Policies</a></div></div>
+        <div><div class="muted"><div id="activity">Last account activity</div><span id="details" role="link" tabindex="0">Details</span></div></div>
+      </div>
+    </div>
+  </div></div></div></div></div>
+</div>
+<div class="canvas-veil">
+  <div role="contentinfo" class="photo">
+    <span class="muted" id="photo-label">Label over an unverified image</span>
+  </div>
+</div>
+<div role="contentinfo" class="light">
+  <span class="muted" id="opaque-label">Label with its own solid fill</span>
+</div>
+<script>
+  const assetPath = '/diagnostics/site-assets/mail-footer-blank.png';
+  const asset = new URL(location.search === '?blocked' ? '/fixtures' + assetPath : '/cors' + assetPath, location.href);
+  asset.hostname = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  document.getElementById('footer').style.backgroundImage = `url("${asset}")`;
+</script>
+</html>

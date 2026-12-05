@@ -12,9 +12,20 @@
   </div>
   <span id="text-size-title" class="visually-hidden" data-i18n="textSize">Text size</span>
   <div class="toolbar-actions">
-    <button id="manage-extension" type="button" class="opens-tab"><span data-i18n="manageExtension">Manage extension</span><span class="external-link-icon" aria-hidden="true"></span></button>
+    <div class="has-tooltip toolbar-extension-action">
+      <button id="manage-extension" type="button" aria-labelledby="manage-extension-tooltip">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 10V6h5V5a2 2 0 0 1 4 0v1h5v5h1a2 2 0 0 1 0 4h-1v5h-5v-1a2 2 0 0 0-4 0v1H5v-5h1a2 2 0 0 0 0-4H5v-2Z"/>
+        </svg>
+      </button>
+      <span id="manage-extension-tooltip" class="tooltip" role="tooltip" data-i18n="manageExtension">Manage extension</span>
+    </div>
+    <button id="manage" type="button" class="opens-tab"><span data-i18n="manageRules">Manage rules</span><span class="external-link-icon" aria-hidden="true"></span></button>
     <details class="appearance appearance-menu">
-      <summary><span data-i18n="appearanceMenu">Appearance</span><span class="accessibility-icon" aria-hidden="true"></span></summary>
+      <summary class="has-tooltip" aria-labelledby="appearance-tooltip">
+        <span class="accessibility-icon" aria-hidden="true"></span>
+        <span id="appearance-tooltip" class="tooltip" role="tooltip" data-i18n="appearanceMenu">Appearance</span>
+      </summary>
       <div class="appearance-menu-content">
         <div class="appearance-menu-heading">
           <h2 data-i18n="appearanceMenu">Appearance</h2>
@@ -27,9 +38,9 @@
         <fieldset id="ui-theme" class="choice-group">
           <legend data-i18n="theme">Theme</legend>
           <div class="choices">
-            <label><input type="radio" name="ui-theme" value="light"><span data-i18n="lightTheme">Light</span></label>
-            <label><input type="radio" name="ui-theme" value="dark"><span data-i18n="darkTheme">Dark</span></label>
-            <label><input type="radio" name="ui-theme" value="system" checked><span data-i18n="systemTheme">Follow system</span></label>
+            <label><input type="radio" name="ui-theme" value="light"><span><span data-i18n="lightTheme">Light</span></span></label>
+            <label><input type="radio" name="ui-theme" value="dark"><span><span data-i18n="darkTheme">Dark</span></span></label>
+            <label><input type="radio" name="ui-theme" value="system" checked><span><span data-i18n="systemTheme">Follow system</span></span></label>
           </div>
         </fieldset>
         <label class="contrast-chip">
@@ -51,34 +62,31 @@
 </div>
 <main class="popup-main">
   <header class="popup-header">
-    <div class="popup-site-heading">
-      <div class="popup-title-row">
-        <h1 data-i18n="title">Native Dark Mode</h1>
-        <span id="popup-rule-state" role="status" hidden></span>
-      </div>
-      <div class="popup-image-dimming-row">
-        <label class="popup-image-dimming">
-          <input id="popup-dim-images" class="toggle-switch" type="checkbox" role="switch" aria-describedby="popup-dim-images-help" disabled>
-          <span data-i18n="dimSiteImages">Dim images</span>
-        </label>
-        <span id="popup-dim-images-help" class="visually-hidden" data-i18n="dimSiteImagesHelp">Reduce the brightness of large images on all websites.</span>
-        <div id="popup-image-dimming-level" hidden>
-          <label for="popup-dim-images-amount" class="visually-hidden" data-i18n="dimSiteImagesAmount">Dimming level</label>
-          <input id="popup-dim-images-amount" type="range" min="5" max="90" step="5" value="35">
-          <output id="popup-dim-images-value" for="popup-dim-images-amount" aria-hidden="true">35%</output>
-        </div>
-      </div>
-      <div class="popup-site-row">
-        <div id="site" class="has-tooltip">
-          <button id="site-short" type="button" hidden></button>
-          <span id="site-full">Checking tab…</span>
-          <span id="site-tooltip" class="tooltip" role="tooltip"></span>
-          <span id="site-measure" aria-hidden="true"></span>
-        </div>
-      </div>
-      <div role="status"><span id="popup-rules-paused"></span></div>
+    <div class="popup-title-row">
+      <h1 data-i18n="title">Native Dark Mode</h1>
+      <span id="popup-rule-state" role="status" hidden></span>
     </div>
-    <button id="manage" type="button" class="opens-tab"><span data-i18n="manageRules">Manage rules</span><span class="external-link-icon" aria-hidden="true"></span></button>
+    <div class="popup-image-dimming-row">
+      <label class="popup-image-dimming">
+        <input id="popup-dim-images" class="toggle-switch" type="checkbox" role="switch" aria-describedby="popup-dim-images-help" disabled>
+        <span data-i18n="dimSiteImages">Dim media</span>
+      </label>
+      <span id="popup-dim-images-help" class="visually-hidden" data-i18n="dimSiteImagesHelp">Reduce the brightness of large images and videos across websites.</span>
+      <div id="popup-image-dimming-level">
+        <label for="popup-dim-images-amount" class="visually-hidden" data-i18n="dimSiteImagesAmount">Dimming level</label>
+        <input id="popup-dim-images-amount" type="range" min="5" max="90" step="5" value="35" disabled>
+        <output id="popup-dim-images-value" for="popup-dim-images-amount" aria-hidden="true">35%</output>
+      </div>
+    </div>
+    <div class="popup-site-row">
+      <div id="site" class="has-tooltip">
+        <button id="site-short" type="button" hidden></button>
+        <span id="site-full">Checking tab…</span>
+        <span id="site-tooltip" class="tooltip" role="tooltip"></span>
+        <span id="site-measure" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div role="status"><span id="popup-rules-paused"></span></div>
   </header>
   <p id="status" role="status" aria-live="polite"></p>
   <aside id="protected-store-warning" aria-labelledby="protected-store-title" hidden>
@@ -142,10 +150,6 @@
         <label><input type="radio" name="separator-emphasis" value="maximum"><span data-i18n="chromiumSeparatorsMaximum">Maximum</span></label>
       </div>
     </fieldset>
-    <label class="rule-paint-toggle">
-      <input id="attenuate-intense-backgrounds" class="toggle-switch" type="checkbox" role="switch">
-      <span data-i18n="attenuateIntenseBackgrounds">Dim intense backgrounds</span>
-    </label>
   </fieldset>
   <div class="popup-row">
     <div class="has-tooltip">

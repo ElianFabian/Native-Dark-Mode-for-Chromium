@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "0.16.2",
+  "version": "0.17.0",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "minimum_chrome_version": "118",
@@ -17,6 +17,8 @@
     "matches": ["http://*/*", "https://*/*"],
     "exclude_matches": ["*://chromewebstore.google.com/*", "*://chrome.google.com/webstore*"],
     "js": ["image-dimming.js"],
+    "all_frames": true,
+    "match_about_blank": true,
     "run_at": "document_start"
   }],
   "background": { "service_worker": "background.js", "type": "module" },

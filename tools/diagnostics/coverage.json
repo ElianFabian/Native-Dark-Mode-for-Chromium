@@ -1,5 +1,68 @@
 [
   {
+    "id": "mail-sidebar-label-icons",
+    "symptom": "The mail sidebar tag icons stay dark next to readable labels",
+    "status": "partial",
+    "cases": ["mail-sidebar-label-icon-pending", "mail-sidebar-label-ink"],
+    "evidence": "DevTools confirms a 20px square empty glyph element and an authored white fill rewritten by the extension to RGB(18,18,18). The local reproduction produces the same darkening for the clipped shape, with a second modeled mask alternative. Colored glyphs, ordinary tiles and unrelated decorations are preservation controls. The exact live shape property and live correction are pending."
+  },
+  {
+    "id": "mail-toolbar-ellipsis",
+    "symptom": "The mail toolbar checkbox dropdown, ellipsis and row actions stay dim",
+    "status": "partial",
+    "cases": ["mail-toolbar-ellipsis-pending", "mail-navigation-icons"],
+    "evidence": "DevTools identifies the nested overflow leaf and the dropdown's centered, non-repeating 20px CSS background beside a checkbox. The local cases combine these structures with public Gmail artwork and a modeled backing. Exact live opacity, resource variants and original-page confirmation remain pending."
+  },
+  {
+    "id": "mail-navigation-and-footer-contrast",
+    "symptom": "Mail navigation arrows and footer text stay dim",
+    "status": "partial",
+    "cases": ["mail-navigation-icons", "mail-footer-contrast"],
+    "evidence": "The live diagnostic confirms the chevron tint was already applied with .43 opacity, and the footer was raised to RGB(135,138,142) with a rendered rgba(18,18,18,.8) veil. Earlier evidence placed the wallpaper on a separate layer. The local cases retain CDN bytes and show why the nominal opaque body's paint underestimates the maximum backing luminance. Live confirmation of the new treatment is pending."
+  },
+  {
+    "id": "mail-checkbox-star",
+    "symptom": "The mail row checkbox and star stay dim",
+    "status": "partial",
+    "cases": ["mail-row-selection-icons"],
+    "evidence": "The reporter saw a dim star again after an earlier apparent improvement. The supplied row contains a named button and a one-pixel image placeholder. The last computed diagnostic did not match the star, so its live paint remains unverified."
+  },
+  {
+    "id": "lidl-quantity-and-hanger",
+    "symptom": "A wrapped product glyph and quantity stepper lose contrast",
+    "status": "partial",
+    "cases": ["lidl-product-controls"],
+    "evidence": "The report includes the inline hanger and hydrated stepper DOM. The public product CSS provides a 1px neutral frame, a separate focus ring, 22px icons with RGB(99,109,121) fill and a .5 disabled-button opacity. Live Chrome 158 confirmed the supplied hanger path and its span-plus-button hierarchy, and brighter hanger/stepper glyphs in the three custom themes. The fixture reduces the surrounding product layout."
+  },
+  {
+    "id": "docs-copy-menu-sprite",
+    "symptom": "A Docs copy menu glyph stays dim",
+    "status": "partial",
+    "cases": ["docs-copy-menu-sprite"],
+    "evidence": "The public editor stylesheet specifies an absolute 21px viewport and clipped SVG content at (-1052,0). Highlighting switches to a mask using the same source. The local fixture preserves both modes and the original SVG bytes. The reporter's live menu remains unverified."
+  },
+  {
+    "id": "lidl-compact-inline-mask",
+    "symptom": "A compact inline SVG mask keeps its dark ink",
+    "status": "partial",
+    "cases": ["lidl-inline-mask"],
+    "evidence": "The supplied Lidl span has an empty accessibility label, an inline 20px by 20px SVG mask and RGB(30,33,36) as its fill. The fixture retains the original public SVG bytes, mask delivery and ink. The product page's rendered section was not available in the fetched HTML."
+  },
+  {
+    "id": "mail-row-generated-glyphs",
+    "symptom": "Tooltip-only row toolbar actions have dark generated icons",
+    "status": "partial",
+    "cases": ["mail-row-generated-actions", "mail-navigation-icons"],
+    "evidence": "The supplied Gmail HTML has empty tooltip-only list items for Archive, Delete, Mark as unread and Snooze. DevTools shows a centered, non-repeating 20px CDN background on the Mark as unread list item itself. The local toolbar uses matching public Gmail PNG variants, revealed on row hover or focus, with a disabled preservation control. The older generated-mask and SVG checks remain as independent controls. Exact live URLs, opacity and wallpaper composition remain pending."
+  },
+  {
+    "id": "filtered-navigation-sprite-ink",
+    "symptom": "Filtered navigation sprite icons stay dark on a converted sidebar",
+    "status": "partial",
+    "cases": ["instagram-help-sprites"],
+    "evidence": "The public Instagram Help navigation uses 24px crops in a 41x6714 WebP and an authored color filter. A follow-up showed Abuse and Manage your account still dark. The expanded fixture reproduced misses on those crops and Account recovery. One decoded channel reached 49 against the original limit of 48. Local screenshot checks cover all nine reported menu offsets and retain multicolor, already-readable, disabled and CORS-denied controls."
+  },
+  {
     "id": "intense-repeating-banner",
     "symptom": "An intense repeating texture stays bright across a wide banner",
     "status": "partial",

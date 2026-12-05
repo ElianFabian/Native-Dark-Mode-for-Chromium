@@ -1,7 +1,7 @@
 {
   "dimSiteImagesAmount": "调暗程度",
-  "dimSiteImages": "调暗图片",
-  "dimSiteImagesHelp": "降低所有网站上大尺寸图片的亮度。",
+  "dimSiteImages": "调暗媒体",
+  "dimSiteImagesHelp": "降低所有网站上大尺寸图片和视频的亮度。",
   "pauseRules": "暂停所有规则",
   "resumeRules": "恢复规则",
   "rulesPaused": "已暂停保存的规则。",
@@ -179,7 +179,5 @@
   "exportFullPrepared": "导出已就绪：{rules} 条规则、{trash} 个回收站项目和规则默认设置。请查看浏览器下载。",
   "importTrashSaved": "回收站：新增 {added} 项，{skipped} 项未更改。",
   "importDefaultsSaved": "已导入规则默认设置。",
-  "errorBackupSection": "备份部分无效或不可用。",
-  "attenuateIntenseBackgrounds": "调暗鲜艳背景",
-  "attenuateIntenseBackgroundsHelp": "适用于模拟原生模式下的大面积鲜艳背景。"
+  "errorBackupSection": "备份部分无效或不可用。"
 }

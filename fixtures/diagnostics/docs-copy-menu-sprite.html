@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Docs file menu · absolute sprite viewports</title>
+<style>
+  body { margin: 32px; color: #1f1f1f; background: white; font: 16px Arial; }
+  [role="menu"] { width: 220px; background: #f8fafd; }
+  .goog-menuitem { position: relative; padding: 8px 8px 8px 36px; }
+  .docs-icon { position: absolute; overflow: hidden; width: 21px; height: 21px; left: 8px; top: 6px; }
+  .docs-icon-img-container { position: absolute; width: 10000px; height: 338px; opacity: 1;
+    content: url(site-assets/docs-copy-menu-sprite.svg); }
+  .docs-icon-editors-ia-file-copy { left: -1052px; top: 0; }
+  .docs-icon-editors-ia-internet-globe { left: -3406px; top: 0; }
+  .goog-submenu-arrow { float: right; }
+  .goog-menuitem-highlight { color: HighlightText; background: Highlight; }
+  .goog-menuitem-highlight .docs-icon-img-container {
+    content: unset; background-color: currentColor; mask-image: url(site-assets/docs-copy-menu-sprite.svg);
+    mask-repeat: no-repeat; filter: none !important;
+  }
+</style>
+<div role="menu" aria-label="File">
+  <div class="goog-menuitem apps-menuitem" role="menuitem" aria-disabled="false" tabindex="0" id="copy">
+    <div class="goog-menuitem-content">
+      <div class="docs-icon goog-inline-block goog-menuitem-icon" aria-hidden="true">
+        <div class="docs-icon-img-container docs-icon-img docs-icon-editors-ia-file-copy"></div>
+      </div>
+      <span class="goog-menuitem-label" aria-label="Make a copy c">Make a <span class="goog-menuitem-mnemonic-hint">c</span>opy</span>
+    </div>
+  </div>
+  <div class="goog-menuitem apps-menuitem goog-submenu" role="menuitem" aria-haspopup="true" aria-expanded="false" tabindex="0" id="language">
+    <div class="goog-menuitem-content">
+      <div class="docs-icon goog-inline-block goog-menuitem-icon" aria-hidden="true">
+        <div class="docs-icon-img-container docs-icon-img docs-icon-editors-ia-internet-globe"></div>
+      </div>
+      <span class="goog-menuitem-label" aria-label="Language l"><span class="goog-menuitem-mnemonic-hint">L</span>anguage</span>
+      <span class="goog-submenu-arrow">►</span>
+    </div>
+  </div>
+</div>
+<div id="outside" class="goog-menuitem">Outside menu comparison</div>
+<script>
+  const copy = document.getElementById('copy');
+  document.getElementById('outside').append(copy.querySelector('.docs-icon').cloneNode(true));
+  for (const item of document.querySelectorAll('[role="menuitem"]')) {
+    item.addEventListener('focus', () => item.classList.add('goog-menuitem-highlight'));
+    item.addEventListener('blur', () => item.classList.remove('goog-menuitem-highlight'));
+  }
+</script>
+</html>

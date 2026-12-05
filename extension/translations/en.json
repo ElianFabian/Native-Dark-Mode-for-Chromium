@@ -1,7 +1,7 @@
 {
   "dimSiteImagesAmount": "Dimming level",
-  "dimSiteImages": "Dim images",
-  "dimSiteImagesHelp": "Reduce the brightness of large images on all websites.",
+  "dimSiteImages": "Dim media",
+  "dimSiteImagesHelp": "Reduce the brightness of large images and videos across websites.",
   "pauseRules": "Pause all rules",
   "resumeRules": "Resume rules",
   "rulesPaused": "Saved rules are paused.",
@@ -179,7 +179,5 @@
   "exportFullPrepared": "Export prepared: {rules} rules, {trash} Trash entries and rule defaults. Check your browser downloads.",
   "importTrashSaved": "Trash: {added} added, {skipped} unchanged.",
   "importDefaultsSaved": "Rule defaults imported.",
-  "errorBackupSection": "The backup sections are invalid or unavailable.",
-  "attenuateIntenseBackgrounds": "Dim intense backgrounds",
-  "attenuateIntenseBackgroundsHelp": "Applies to large areas of vivid color in Simulated Native."
+  "errorBackupSection": "The backup sections are invalid or unavailable."
 }

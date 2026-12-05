@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mail row checkbox and star · modeled paint</title>
+<style>
+  body { margin: 32px; background: #201a32; color: #ddd; font: 16px system-ui; }
+  table { border-collapse: collapse; }
+  tr { background: #201a32; }
+  td { padding: 5px 8px; }
+  [role="checkbox"] { width: 18px; height: 18px; opacity: .7; display: grid; place-items: center; }
+  .box { width: 13px; height: 13px; box-sizing: border-box; border: 2px solid #37343e; border-radius: 2px; }
+  [aria-checked="true"] > .box::after { content: ""; display: block; width: 5px; height: 8px; margin: -2px 0 0 2px;
+    border: solid #bca3f9; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .star { display: block; width: 20px; height: 20px; opacity: .7; position: relative; }
+  .star::before { content: ""; display: block; width: 20px; height: 20px; opacity: .8;
+    background: url(mail-row-star.svg) center / contain no-repeat; }
+  .star[aria-pressed="true"]::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23f4bb39' d='M10 2 L12 7 L18 8 L14 12 L15 18 L10 15 L5 18 L6 12 L2 8 L8 7 Z'/%3E%3C/svg%3E"); }
+  .star img { position: absolute; inset: 0; width: 20px; height: 20px; }
+  .image-star::before { content: none; }
+  .image-star img { background: url(mail-row-star.svg) center / contain no-repeat; }
+  .image-star[aria-pressed="true"] img { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23f4bb39' d='M10 2 L12 7 L18 8 L14 12 L15 18 L10 15 L5 18 L6 12 L2 8 L8 7 Z'/%3E%3C/svg%3E"); }
+</style>
+<table role="grid">
+  <tr role="row">
+    <td data-tooltip="Select"><div id="checkbox" role="checkbox" aria-labelledby="message" aria-checked="false" tabindex="0"><div class="box"></div></div></td>
+    <td><span id="star" class="star" role="button" aria-label="Not starred" data-tooltip="Not starred" aria-pressed="false" tabindex="0"><img alt="Not starred"></span></td>
+    <td id="message" role="gridcell">Sample row</td>
+  </tr>
+  <tr role="row">
+    <td><div id="disabled" role="checkbox" aria-label="Selection unavailable" aria-checked="false" aria-disabled="true"><div class="box"></div></div></td>
+    <td><span id="selected" class="star" role="button" aria-label="Starred" data-tooltip="Starred" aria-pressed="true"><img alt="Starred"></span></td>
+    <td role="gridcell">Preservation controls</td>
+  </tr>
+  <tr role="row">
+    <td><span id="image-star" class="star image-star" role="button" aria-label="Not starred" data-tooltip="Not starred" aria-pressed="false" tabindex="0"><img alt="Not starred"></span></td>
+    <td><span id="opaque" class="star image-star" role="button" aria-label="Visible image" data-tooltip="Visible image"><img alt="Visible image"></span></td>
+    <td role="gridcell">Image-hosted glyph and opaque comparison</td>
+  </tr>
+</table>
+<script>
+  for (const image of document.images) {
+    image.src = image.closest('#opaque') ?
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' :
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  }
+  const checkbox = document.getElementById('checkbox');
+  checkbox.addEventListener('click', () => checkbox.setAttribute('aria-checked', String(checkbox.getAttribute('aria-checked') === 'false')));
+  for (const star of document.querySelectorAll('.star[aria-pressed="false"]')) star.addEventListener('click', () => {
+    const pressed = star.getAttribute('aria-pressed') === 'false';
+    const label = pressed ? 'Starred' : 'Not starred';
+    star.setAttribute('aria-pressed', String(pressed));
+    star.setAttribute('aria-label', label);
+    star.setAttribute('data-tooltip', label);
+    star.firstElementChild.alt = label;
+  });
+</script>
+</html>

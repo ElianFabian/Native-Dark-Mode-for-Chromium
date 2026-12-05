@@ -6,7 +6,7 @@
 
 Usa el modo oscuro integrado en Chromium en las webs y secciones que elijas. Guarda una regla una vez y la extensión la aplicará cuando vuelvas.
 
-La **versión 0.16.2** mejora el contraste en fondos de inicio de sesión, tarjetas con degradados y logos que se muestran como imágenes. Nativo simulado también puede atenuar texturas repetidas compatibles. [Notas de la versión en inglés](docs/RELEASE-0.16.2.md)
+La **versión 0.17.0** amplía **Atenuar contenido multimedia** a los vídeos, simplifica el panel y mejora el contraste de iconos y controles pequeños. Nativo simulado ahora atenúa automáticamente los fondos intensos. [Notas de la versión en inglés](docs/RELEASE-0.17.0.md)
 
 Este proyecto se desarrolló con la ayuda de IA mediante OpenAI Codex.
 
@@ -57,15 +57,15 @@ Haz clic en una captura para abrirla a resolución completa.
 1. Abre una web HTTP o HTTPS y pulsa el icono de la extensión.
 2. Para una regla nueva, el popup usa tus **Valores predeterminados** (inicialmente **Web completa**) y muestra la dirección base del sitio. Elige **Sección por ruta** para usar la ruta de la pestaña actual sin parámetros de consulta ni fragmento. Puedes editar la URL antes de guardar.
 3. En **Tema de la web**, elige **Nativo**, **Nativo simulado**, **Oscuro suave** o **Alto contraste** y pulsa **Activar y guardar**. La extensión recuerda tu elección para esa web o sección.
-4. Pulsa **Desactivar y guardar** para guardar una exclusión, o abre **Gestionar reglas** para editar, buscar o eliminar reglas guardadas.
+4. Pulsa **Desactivar y guardar** para guardar una exclusión, o abre **Gestionar reglas** en la barra superior para editar, buscar o eliminar reglas guardadas. El botón con forma de pieza de puzle abre los ajustes de la extensión en el navegador.
 
 En tiendas de extensiones protegidas, páginas internas del navegador o de extensiones y visores PDF detectados, el popup muestra una advertencia que explica por qué no se puede aplicar el tema y desactiva los controles de la regla. Puedes seguir abriendo **Gestionar reglas**. No es posible detectar de antemano todos los visores integrados.
 
 **Nativo simulado** suaviza los separadores decorativos claros de forma predeterminada. Usa **Resaltar separadores** para elegir Desactivado, Muy bajo, Bajo, Medio, Alto o Máximo. Los niveles superiores refuerzan los separadores, los bordes de tarjetas y los controles compactos de icono compatibles sin cambiar su tamaño. Los marcos de color uniformes compatibles conservan el color adaptado de Desactivado y refuerzan el trazo hacia dentro, manteniendo los colores de selección o estado y las sombras suaves originales. Desactivado no añade contornos opcionales, pero conserva los bordes normales del tema y sus correcciones de contraste. La regla comparte este nivel entre **Nativo simulado**, **Oscuro suave** y **Alto contraste** para la web o sección que cubre y lo incluye en las copias de seguridad.
 
-En **Nativo simulado**, activa **Atenuar fondos intensos** debajo de las opciones de tema del panel o del gestor de reglas para suavizar fondos grandes de colores vivos, incluidas las texturas repetidas compatibles. El ajuste viene desactivado. Puedes activarlo para reglas nuevas en **Valores predeterminados**, y las copias de seguridad lo conservan.
+**Nativo simulado** atenúa automáticamente los fondos grandes de colores vivos, incluidas las texturas repetidas compatibles. Los acentos pequeños y las imágenes normales conservan su propio tratamiento. Las copias anteriores se pueden seguir importando y se ignora su ajuste de **Atenuar fondos intensos**.
 
-Usa **Atenuar imágenes** en la parte superior del panel para reducir el brillo de las imágenes grandes de todos los sitios. El deslizador permite atenuarlas entre un 5 % y un 90 %, con un valor inicial del 35 %. El panel recuerda un solo estado y nivel para todos los sitios, también en las páginas que ya tienen su propio tema oscuro.
+Usa **Atenuar contenido multimedia** en la parte superior del panel para reducir el brillo de las imágenes grandes y de los vídeos integrados. El deslizador va del 5 % al 90 %, con un valor inicial del 35 %. Un solo interruptor y nivel se aplican a todos los sitios, incluidas las páginas con tema oscuro propio.
 
 En el gestor de reglas, abre **Valores predeterminados** para elegir el tema, el nivel de separadores, el alcance y las opciones de dominio de las reglas nuevas. Web completa y Ruta guardan sus opciones de dominio por separado. En Ruta también puedes elegir si se incluyen las subrutas. Las reglas guardadas conservan sus ajustes. Las opciones de dominio base y dominios regionales se aplican cuando la dirección las admite.
 

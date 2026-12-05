@@ -44,9 +44,11 @@ if (appearanceMenu) {
 
 function initializeTooltip(trigger) {
   const reset = () => trigger.removeAttribute('data-tooltip-dismissed');
-  (trigger.querySelector('button, label') ?? trigger.firstElementChild).addEventListener('pointerenter', reset);
+  const control = trigger.matches('summary') ? trigger : trigger.querySelector('button, label') ?? trigger.firstElementChild;
+  control.addEventListener('pointerenter', reset);
   trigger.addEventListener('focusin', reset);
-  trigger.querySelector('.tooltip').addEventListener('click', () => {
+  trigger.querySelector('.tooltip').addEventListener('click', event => {
+    if (trigger === control) event.preventDefault();
     trigger.removeAttribute('data-tooltip-open');
     trigger.setAttribute('data-tooltip-dismissed', '');
   });
@@ -66,7 +68,7 @@ document.addEventListener('keydown', event => {
     appearanceTrigger.focus({ preventScroll: true });
     return;
   }
-  const visible = [...(dialog ?? document).querySelectorAll('.has-tooltip:not([data-tooltip-dismissed]):is([data-tooltip-open], :has(> :is(button, label, .tooltip):hover, :focus-visible))')]
+  const visible = [...(dialog ?? document).querySelectorAll('.has-tooltip:not([data-tooltip-dismissed])')]
     .filter(trigger => getComputedStyle(trigger.querySelector('.tooltip')).visibility === 'visible');
   if (!visible.length) return;
   event.preventDefault();
@@ -226,7 +228,6 @@ function draft(enabled) {
     includeRegionalDomains: Boolean(host && regionalBaseForHost(host)),
     preset: readChoice($('#website-preset')),
     emphasizeSeparators: separatorEmphasis(),
-    attenuateIntenseBackgrounds: $('#attenuate-intense-backgrounds').checked,
     enabled
   };
 }
@@ -516,7 +517,6 @@ function showRule(rule) {
   $('#regional').checked = !pathDraft && (rule ? rule.includeRegionalDomains === true : domains.regional === true);
   writeChoice($('#website-preset'), (rule ? rule.preset : ruleDefaults.preset) ?? 'native');
   showSeparatorEmphasis(rule ?? ruleDefaults);
-  $('#attenuate-intense-backgrounds').checked = (rule ?? ruleDefaults).attenuateIntenseBackgrounds === true;
   updateButton();
 }
 
@@ -1154,9 +1154,6 @@ function refreshDraftScope() {
   const rule = selected();
   if (rule) writeChoice($('#website-preset'), rule.preset ?? 'native');
   if (rule) showSeparatorEmphasis(rule);
-  if (rule || (displayedRule && !sectionToReplace)) {
-    $('#attenuate-intense-backgrounds').checked = (rule ?? ruleDefaults).attenuateIntenseBackgrounds === true;
-  }
   updateButton();
 }
 $('#address').addEventListener('input', () => {
@@ -1234,24 +1231,6 @@ $('#chromium-separators').addEventListener('change', event => {
     }
   }, isManager ? t('saving') : undefined);
 });
-$('#attenuate-intense-backgrounds').addEventListener('change', event => {
-  const input = event.target, rule = selected();
-  if (!rule || busy) return;
-  const attenuateIntenseBackgrounds = input.checked;
-  const hadFocus = document.activeElement === input;
-  void withBusy(async () => {
-    try {
-      const value = await send({ type: 'update', id: rule.id, patch: { attenuateIntenseBackgrounds } });
-      render(value);
-      if (isManager) notifyRule('ruleSaved');
-    } catch (error) {
-      input.checked = rule.attenuateIntenseBackgrounds === true;
-      throw error;
-    }
-  }, isManager ? t('saving') : undefined).finally(() => {
-    if (hadFocus && document.activeElement === document.body) input.focus({ preventScroll: true });
-  });
-});
 $('#subdomains').addEventListener('change', saveCheckboxChange);
 $('#subpaths').addEventListener('change', saveCheckboxChange);
 $('#regional').addEventListener('change', saveCheckboxChange);
@@ -1262,7 +1241,6 @@ const popupDimImages = $('#popup-dim-images');
 async function initializeImageDimming() {
   const key = 'imageDimming';
   const slider = $('#popup-dim-images-amount');
-  const level = $('#popup-image-dimming-level');
   const output = $('#popup-dim-images-value');
   const percent = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'percent' });
   const displayAmount = () => {
@@ -1271,7 +1249,7 @@ async function initializeImageDimming() {
   };
   const showSetting = ({ enabled, amount }) => {
     popupDimImages.checked = enabled;
-    level.hidden = !enabled;
+    slider.disabled = !enabled;
     slider.value = amount;
     displayAmount();
   };
@@ -1300,7 +1278,7 @@ async function initializeImageDimming() {
   }
   popupDimImages.addEventListener('change', async () => {
     popupDimImages.disabled = true;
-    level.hidden = !popupDimImages.checked;
+    slider.disabled = !popupDimImages.checked;
     await save();
     popupDimImages.disabled = false;
   });
@@ -1319,7 +1297,6 @@ $('#open-rule-defaults')?.addEventListener('click', () => {
   writeChoice($('#default-preset'), ruleDefaults.preset);
   const level = ruleDefaults.emphasizeSeparators;
   writeChoice($('#default-separators'), level === true ? 'medium' : level);
-  $('#default-attenuate-intense-backgrounds').checked = ruleDefaults.attenuateIntenseBackgrounds === true;
   for (const scope of ['website', 'section']) {
     const source = domainDefaultsFor(scope);
     for (const name of domainDefaultFields) {
@@ -1342,7 +1319,6 @@ defaultsForm?.addEventListener('submit', async event => {
     scope: readChoice($('#default-scope')),
     preset: readChoice($('#default-preset')),
     emphasizeSeparators: level === 'medium' ? true : level === 'off' ? false : level,
-    attenuateIntenseBackgrounds: $('#default-attenuate-intense-backgrounds').checked,
     domains
   };
   event.submitter.disabled = true;

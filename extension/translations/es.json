@@ -1,7 +1,7 @@
 {
   "dimSiteImagesAmount": "Nivel de atenuación",
-  "dimSiteImages": "Atenuar imágenes",
-  "dimSiteImagesHelp": "Reduce el brillo de las imágenes grandes de todos los sitios.",
+  "dimSiteImages": "Atenuar contenido multimedia",
+  "dimSiteImagesHelp": "Reduce el brillo de las imágenes grandes y de los vídeos en todos los sitios.",
   "pauseRules": "Pausar todas las reglas",
   "resumeRules": "Reanudar reglas",
   "rulesPaused": "Las reglas guardadas están en pausa.",
@@ -179,7 +179,5 @@
   "exportFullPrepared": "Exportación preparada: {rules} reglas, {trash} entradas de papelera y valores predeterminados. Revisa las descargas del navegador.",
   "importTrashSaved": "Papelera: {added} añadidas, {skipped} sin cambios.",
   "importDefaultsSaved": "Valores predeterminados importados.",
-  "errorBackupSection": "Las secciones de la copia no son válidas o no están disponibles.",
-  "attenuateIntenseBackgrounds": "Atenuar fondos intensos",
-  "attenuateIntenseBackgroundsHelp": "Se aplica a superficies grandes de colores intensos en Nativo simulado."
+  "errorBackupSection": "Las secciones de la copia no son válidas o no están disponibles."
 }

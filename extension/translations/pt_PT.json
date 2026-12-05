@@ -1,7 +1,7 @@
 {
   "dimSiteImagesAmount": "Nível de atenuação",
-  "dimSiteImages": "Atenuar imagens",
-  "dimSiteImagesHelp": "Reduz a luminosidade das imagens grandes em todos os sites.",
+  "dimSiteImages": "Atenuar multimédia",
+  "dimSiteImagesHelp": "Reduz a luminosidade das imagens grandes e dos vídeos em todos os sites.",
   "pauseRules": "Pausar todas as regras",
   "resumeRules": "Retomar regras",
   "rulesPaused": "As regras guardadas estão em pausa.",
@@ -179,7 +179,5 @@
   "exportFullPrepared": "Exportação preparada: {rules} regras, {trash} entradas no lixo e valores predefinidos. Consulte as transferências do navegador.",
   "importTrashSaved": "Lixo: {added} adicionadas, {skipped} sem alterações.",
   "importDefaultsSaved": "Valores predefinidos importados.",
-  "errorBackupSection": "As secções da cópia são inválidas ou não estão disponíveis.",
-  "attenuateIntenseBackgrounds": "Atenuar fundos intensos",
-  "attenuateIntenseBackgroundsHelp": "Aplica-se a grandes áreas de cor viva no modo Nativo simulado."
+  "errorBackupSection": "As secções da cópia são inválidas ou não estão disponíveis."
 }

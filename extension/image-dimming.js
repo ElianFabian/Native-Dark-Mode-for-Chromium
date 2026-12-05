@@ -3,7 +3,8 @@
   globalThis.nativeDarkModeImageDimming = true;
 
   const key = 'imageDimming';
-  const images = new Map();
+  const mediaSelector = window === window.top ? 'img,video' : 'video';
+  const media = new Map();
   let enabled = false;
   let changed = false;
   let amount = 35;
@@ -12,10 +13,11 @@
   const resize = new ResizeObserver(entries => {
     if (!enabled) return;
     for (const { target, contentRect: { width, height } } of entries) {
-      if (!images.has(target)) continue;
-      const animation = images.get(target);
-      const large = target.isConnected && width >= 72 && height >= 72 && width * height >= 12000;
-      if (large && !animation) {
+      if (!media.has(target)) continue;
+      const animation = media.get(target);
+      const dimmable = target.isConnected && width > 0 && height > 0 &&
+        (target instanceof HTMLVideoElement || width >= 72 && height >= 72 && width * height >= 12000);
+      if (dimmable && !animation) {
         // Add brightness to the existing filter without replacing the site's
         // filter or competing with an important theme/glyph repair.
         const dim = target.animate(dimmingKeyframes(), {
@@ -23,36 +25,36 @@
         });
         dim.pause();
         dim.currentTime = 1;
-        images.set(target, dim);
-      } else if (!large && animation) {
+        media.set(target, dim);
+      } else if (!dimmable && animation) {
         animation.cancel();
-        images.set(target, null);
+        media.set(target, null);
       }
     }
   });
 
-  function visitImages(root, visit) {
-    if (root instanceof HTMLImageElement) visit(root);
-    root.querySelectorAll?.('img').forEach(visit);
+  function visitMedia(root, visit) {
+    if (root.matches?.(mediaSelector)) visit(root);
+    root.querySelectorAll?.(mediaSelector).forEach(visit);
   }
 
-  function observe(image) {
-    if (!image.isConnected || images.has(image)) return;
-    images.set(image, null);
-    resize.observe(image);
+  function observe(element) {
+    if (!element.isConnected || media.has(element)) return;
+    media.set(element, null);
+    resize.observe(element);
   }
 
-  function unobserve(image) {
-    if (image.isConnected || !images.has(image)) return;
-    images.get(image)?.cancel();
-    images.delete(image);
-    resize.unobserve(image);
+  function unobserve(element) {
+    if (element.isConnected || !media.has(element)) return;
+    media.get(element)?.cancel();
+    media.delete(element);
+    resize.unobserve(element);
   }
 
   const mutations = new MutationObserver(records => {
     for (const { addedNodes, removedNodes } of records) {
-      for (const node of removedNodes) visitImages(node, unobserve);
-      for (const node of addedNodes) visitImages(node, observe);
+      for (const node of removedNodes) visitMedia(node, unobserve);
+      for (const node of addedNodes) visitMedia(node, observe);
     }
   });
 
@@ -61,12 +63,12 @@
     enabled = value;
     if (enabled) {
       mutations.observe(document, { childList: true, subtree: true });
-      visitImages(document, observe);
+      visitMedia(document, observe);
     } else {
       mutations.disconnect();
       resize.disconnect();
-      for (const dim of images.values()) dim?.cancel();
-      images.clear();
+      for (const dim of media.values()) dim?.cancel();
+      media.clear();
     }
   }
 
@@ -75,7 +77,7 @@
     setEnabled(value?.enabled === true);
     if (level !== amount) {
       amount = level;
-      for (const dim of images.values()) dim?.effect.setKeyframes(dimmingKeyframes());
+      for (const dim of media.values()) dim?.effect.setKeyframes(dimmingKeyframes());
     }
   }
 

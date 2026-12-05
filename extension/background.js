@@ -156,7 +156,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         const expected = websitePresetOptions(current.matching);
         if (current.state.preset !== expected.preset ||
             current.state.emphasizeSeparators !== expected.emphasizeSeparators ||
-            current.state.attenuateIntenseBackgrounds !== expected.attenuateIntenseBackgrounds ||
             current.state.iconCdnOrigin !== current.effectiveCdnOrigin) {
           void manager.apply(message.tabId).catch(report);
         }
@@ -165,8 +164,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     }
     if (message.type !== 'status') {
       if (fromManager) void manager.applyAll().catch(report);
-      else if (message.type === 'update' && (isSeparatorEmphasis(message.patch?.emphasizeSeparators) ||
-          typeof message.patch?.attenuateIntenseBackgrounds === 'boolean')) {
+      else if (message.type === 'update' && isSeparatorEmphasis(message.patch?.emphasizeSeparators)) {
         // A saved appearance preference must survive a delayed or failed renderer update.
         void manager.applyFromPopup(message.tabId, false).catch(report);
       }

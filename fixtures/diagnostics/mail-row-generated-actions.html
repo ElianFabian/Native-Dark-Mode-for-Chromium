@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mail row generated actions · modeled paint</title>
+<style>
+  body { margin: 32px; background: white; color: #242424; font: 16px system-ui; }
+  table { width: 580px; border-collapse: collapse; }
+  td { padding: 6px 12px; }
+  tr:hover, tr:focus { background: #e8eaed; }
+  ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  li { position: relative; width: 36px; height: 36px; }
+  [data-tooltip] { cursor: pointer; }
+  li::before, li::after { position: absolute; content: ""; }
+  li::before {
+    inset: 9px;
+    background: #202124;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M2 3h14v4H2zm1 5h12v8H3z'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  #archive::after { inset: 0; border-radius: 50%; border: 1px solid transparent; }
+  #delete::before { content: none; }
+  #delete::after {
+    inset: 9px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath fill='%23202124' d='M2 3h14v3H2zM5 7h8v9H5z'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+</style>
+<table>
+  <tr role="row" id="row" tabindex="0">
+    <td role="gridcell">Sample message</td>
+    <td><ul role="toolbar">
+      <li id="archive" data-tooltip="Archive"></li>
+      <li id="delete" data-tooltip="Delete"></li>
+      <li id="disabled" data-tooltip="Snooze" aria-disabled="true"></li>
+      <li id="decoration"></li>
+    </ul></td>
+  </tr>
+</table>
+<ul role="toolbar"><li id="outside" data-tooltip="Outside a row"></li></ul>
+</html>

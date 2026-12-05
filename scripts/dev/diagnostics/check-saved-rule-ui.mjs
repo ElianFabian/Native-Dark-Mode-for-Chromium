@@ -178,10 +178,49 @@ try {
     'the enabled rule and global pause are both visible');
   await popup.send('Emulation.setDeviceMetricsOverride', { width: 544, height: 650, deviceScaleFactor: 1, mobile: false });
   assert.ok(await popup.evaluate(`(() => {
-    const title = document.querySelector('.popup-title-row h1').getBoundingClientRect();
-    const badge = document.querySelector('.popup-title-row #popup-rule-state').getBoundingClientRect();
-    return badge.left >= title.right && badge.top < title.bottom && badge.bottom > title.top;
-  })()`), 'the enabled badge sits alongside the popup title');
+    const toolbar = document.querySelector('.text-size-toolbar');
+    const actions = toolbar.querySelectorAll('#manage-extension, #manage, .appearance-menu summary');
+    return actions.length === 3 && [...actions].every(action => {
+      const {width,height} = action.getBoundingClientRect();
+      return width >= 44 && height >= 44;
+    });
+  })()`), 'the top toolbar contains all three accessible actions');
+  await popup.send('Page.bringToFront');
+  for (const [preceding, selector, label] of [
+    ['#text-larger', '#manage-extension', 'Manage extension'],
+    ['#manage', '.appearance-menu summary', 'Appearance']
+  ]) {
+    await popup.evaluate(`document.querySelector(${JSON.stringify(preceding)}).focus()`);
+    await popup.send('Input.dispatchKeyEvent', {type:'keyDown', key:'Tab', code:'Tab', windowsVirtualKeyCode:9});
+    const {nodes} = await popup.send('Accessibility.getFullAXTree');
+    assert.ok(nodes.some(node => node.name?.value === label && !node.ignored &&
+      ['button','DisclosureTriangle'].includes(node.role?.value)), label + ' has an accessible name');
+    assert.ok(await popup.evaluate(`(() => {
+      const control = document.querySelector(${JSON.stringify(selector)});
+      const tooltip = document.getElementById(control.getAttribute('aria-labelledby'));
+      return document.activeElement === control && getComputedStyle(tooltip).visibility === 'visible';
+    })()`), label + ' shows a tooltip on keyboard focus');
+    await popup.send('Input.dispatchKeyEvent', {type:'keyDown', key:'Escape', code:'Escape', windowsVirtualKeyCode:27});
+    assert.ok(await popup.evaluate(`getComputedStyle(document.getElementById(document.activeElement.getAttribute('aria-labelledby'))).visibility === 'hidden'`),
+      label + ' tooltip dismisses with Escape');
+  }
+  await popup.send('Input.dispatchKeyEvent', {type:'keyDown', key:' ', code:'Space', text:' ', windowsVirtualKeyCode:32});
+  await popup.send('Input.dispatchKeyEvent', {type:'keyUp', key:' ', code:'Space', windowsVirtualKeyCode:32});
+  await until(() => popup.evaluate("document.querySelector('.appearance-menu').open"), 'the Appearance icon opens its original menu with the keyboard');
+  await popup.send('Input.dispatchKeyEvent', {type:'keyDown', key:'Escape', code:'Escape', windowsVirtualKeyCode:27});
+  assert.ok(await popup.evaluate("!document.querySelector('.appearance-menu').open && document.activeElement.matches('.appearance-menu summary')"),
+    'Escape closes the Appearance menu and retains focus on its icon');
+  await page.send('Page.bringToFront');
+  const readBadgeLayout = () => popup.evaluate(`(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect().toJSON();
+    return {row:box('.popup-title-row'),title:box('.popup-title-row h1'),badge:box('#popup-rule-state')};
+  })()`);
+  const assertBadgeAtRight = async state => {
+    const {row,title,badge} = await readBadgeLayout();
+    assert.ok(badge.left >= title.right && badge.top < title.bottom && badge.bottom > title.top &&
+      Math.abs(badge.right - row.right) <= 1, `the ${state} badge sits at the right of the title`);
+  };
+  await assertBadgeAtRight('enabled');
   await popup.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 650, deviceScaleFactor: 1, mobile: false });
   for (const [theme, highContrast] of [['light', false], ['dark', false], ['dark', true]]) {
     const appearance = { uiPopupTextScale: 200, uiTheme: theme, uiHighContrast: highContrast };
@@ -189,10 +228,11 @@ try {
     await until(() => popup.evaluate(`document.documentElement.dataset.theme === '${theme}' &&
       document.documentElement.hasAttribute('data-high-contrast') === ${highContrast} &&
       document.documentElement.style.fontSize === '200%'`), 'popup appearance');
-    assert.ok(await popup.evaluate(`['#popup-rule-state','#popup-rules-paused'].every(selector => {
+    assert.ok(await popup.evaluate(`['#popup-rule-state','#popup-rules-paused','#manage-extension','#manage','.appearance-menu summary',
+      '#popup-dim-images-amount'].every(selector => {
       const { left, right, width } = document.querySelector(selector).getBoundingClientRect();
       return width > 0 && left >= 0 && right <= innerWidth;
-    })`), 'Both popup indicators remain readable at large text size');
+    })`), 'Popup actions, indicators and slider stay within the viewport at large text size');
   }
   await manager.evaluate("chrome.storage.local.set({ uiPopupTextScale: 100, uiTheme: 'system', uiHighContrast: false })");
 
@@ -207,6 +247,8 @@ try {
   await until(async () => !(await state()).enabled && (await renderer())?.preset === null, 'explicit exclusion takes precedence');
   await popup.send('Page.reload');
   await until(async () => await popupState() === 'Disabled', 'excluded rule shows a disabled badge');
+  await popup.send('Emulation.setDeviceMetricsOverride', { width: 544, height: 650, deviceScaleFactor: 1, mobile: false });
+  await assertBadgeAtRight('disabled');
   await browser.rule(url, 'native', 'high');
   await page.send('Page.bringToFront');
   await popup.send('Page.reload');

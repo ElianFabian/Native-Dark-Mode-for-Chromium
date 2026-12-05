@@ -56,20 +56,17 @@ test('a theme the page could not apply is not reported active', async () => {
   assert.deepEqual(await controller.read(7), { enabled: false });
 });
 
-test('intense background attenuation applies only to a Simulated Native rule that opts in', async () => {
+test('the retired background choice is omitted from renderer settings even on existing rules', async () => {
   const {controller, calls} = fixture();
   const reconcile = (preset, attenuation) => controller.reconcile(7,
     () => ({enabled:true,preset,attenuateIntenseBackgrounds:attenuation}), false);
-  for (const [preset, setting, expected] of [
-    ['chromium',undefined,undefined], ['chromium',true,true],
-    ['chromium',false,undefined], ['soft',true,undefined]
-  ]) {
+  for (const [preset, setting] of [['chromium',undefined], ['chromium',true], ['chromium',false], ['soft',true]]) {
     calls.length = 0;
     const state = await reconcile(preset, setting);
-    assert.equal(state.attenuateIntenseBackgrounds, expected);
+    assert.equal(state.attenuateIntenseBackgrounds, undefined);
     const messages = calls.filter(([action]) => action === 'message');
     assert.equal(messages.length, 2);
-    for (const [, , message] of messages) assert.equal(message.attenuateIntenseBackgrounds, expected);
+    for (const [, , message] of messages) assert.equal(message.attenuateIntenseBackgrounds, undefined);
   }
 });
 

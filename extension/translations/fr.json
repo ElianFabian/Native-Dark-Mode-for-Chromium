@@ -1,7 +1,7 @@
 {
   "dimSiteImagesAmount": "Niveau d’assombrissement",
-  "dimSiteImages": "Assombrir les images",
-  "dimSiteImagesHelp": "Réduit la luminosité des grandes images sur tous les sites.",
+  "dimSiteImages": "Assombrir les médias",
+  "dimSiteImagesHelp": "Réduit la luminosité des grandes images et des vidéos sur tous les sites.",
   "pauseRules": "Suspendre toutes les règles",
   "resumeRules": "Réactiver les règles",
   "rulesPaused": "Les règles enregistrées sont suspendues.",
@@ -179,7 +179,5 @@
   "exportFullPrepared": "Export prêt : {rules} règles, {trash} éléments de corbeille et valeurs par défaut. Consultez les téléchargements du navigateur.",
   "importTrashSaved": "Corbeille : {added} ajoutés, {skipped} inchangés.",
   "importDefaultsSaved": "Valeurs par défaut importées.",
-  "errorBackupSection": "Les sections de la sauvegarde sont invalides ou indisponibles.",
-  "attenuateIntenseBackgrounds": "Atténuer les fonds vifs",
-  "attenuateIntenseBackgroundsHelp": "S’applique aux grandes surfaces de couleur vive en mode Natif simulé."
+  "errorBackupSection": "Les sections de la sauvegarde sont invalides ou indisponibles."
 }

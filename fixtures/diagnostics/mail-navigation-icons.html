@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mail navigation · transparent image with a thin background glyph</title>
+<style>
+  body { margin: 32px; color: #ddd; background: #19171d; font: 16px system-ui; }
+  [role="toolbar"] { display: flex; padding: 8px; align-items: center; gap: 18px; background: rgb(18 18 18 / .8); }
+  [role="button"] { position: relative; width: 20px; height: 20px; }
+  [role="button"] span { display: block; width: 0; height: 0; overflow: hidden; }
+  [role="button"]::before, [role="button"]::after { position: absolute; content: ""; inset: -10px; }
+  [role="button"]::before { opacity: 0; }
+  img { display: block; width: 20px; height: 20px; opacity: .43; background: center / 20px auto no-repeat; }
+  .glyph-wrapper { display: flex; position: relative; }
+  .glyph-wrapper::before, .glyph-wrapper::after { position: absolute; content: ""; inset: -10px; }
+  .overflow-glyph { width: 20px; height: 20px; opacity: .71; background: center / 20px auto no-repeat; }
+  #select { width: 40px; }
+  #select [role="checkbox"] { width: 20px; height: 20px; box-sizing: border-box; border: 1px solid #bbb; }
+  .select-glyph { font-size: 0; }
+  .mail-row { background: rgb(18 18 18 / .8); }
+  .mail-row ul { margin: 0; list-style: none; }
+  .mail-row:not(:hover):not(:focus-within) ul { display: none; }
+  .mail-row td { min-width: 190px; height: 40px; }
+  .mail-row li { cursor: pointer; margin: 0 10px; }
+</style>
+<div role="toolbar" aria-label="Message navigation">
+  <div id="newer" role="button" aria-disabled="true" aria-label="Newer" data-tooltip="Newer">
+    <span aria-hidden="true">&nbsp;</span><img alt="">
+  </div>
+  <div id="older" role="button" aria-label="Older" data-tooltip="Older" tabindex="0">
+    <span aria-hidden="true">&nbsp;</span><img alt="">
+  </div>
+  <div id="opaque" role="button" aria-label="Visible image" data-tooltip="Visible image">
+    <span aria-hidden="true">&nbsp;</span><img alt="">
+  </div>
+  <div id="overflow" role="button" aria-label="More email options" aria-expanded="false" data-tooltip="More" tabindex="0">
+    <div class="glyph-wrapper"><div class="overflow-glyph"></div></div><span>&nbsp;</span>
+  </div>
+  <div id="decorative"><div class="glyph-wrapper"><div class="overflow-glyph"></div></div></div>
+  <div id="select" role="button" aria-label="Select" aria-haspopup="true" aria-expanded="false" data-tooltip="Select" tabindex="0">
+    <div class="glyph-wrapper"><span role="checkbox" aria-checked="mixed"></span><div class="overflow-glyph select-glyph" aria-hidden="true">&nbsp;</div></div><span aria-hidden="true">&nbsp;</span>
+  </div>
+</div>
+<table><tr class="mail-row" role="row" id="mail-row" tabindex="0">
+  <td>Sample message</td><td><ul role="toolbar">
+    <li id="archive" class="overflow-glyph" data-tooltip="Archive"></li>
+    <li id="delete" class="overflow-glyph" data-tooltip="Delete"></li>
+    <li id="unread" class="overflow-glyph" data-tooltip="Mark as unread"></li>
+    <li id="snooze" class="overflow-glyph" data-tooltip="Snooze"></li>
+    <li id="disabled-action" class="overflow-glyph" data-tooltip="Unavailable action" aria-disabled="true"></li>
+  </ul></td>
+</tr></table>
+<script>
+  for (const [id, side] of [['newer','left'], ['older','right'], ['opaque','right']]) {
+    const url = new URL(`/cors/diagnostics/site-assets/mail-chevron-${side}.png`, location.href);
+    url.hostname = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+    const image = document.querySelector(`#${id} img`);
+    image.style.backgroundImage = `url("${url}")`;
+    image.src = id === 'opaque' ?
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' :
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  }
+  const overflow = new URL('/cors/diagnostics/site-assets/mail-overflow.png', location.href);
+  overflow.hostname = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  for (const glyph of document.querySelectorAll('.overflow-glyph')) glyph.style.backgroundImage = `url("${overflow}")`;
+  for (const [selector, name] of [
+    ['.select-glyph','arrow_drop_down'], ['#archive','archive'], ['#delete','delete'],
+    ['#unread','mark_email_unread'], ['#snooze','schedule'], ['#disabled-action','archive']
+  ]) {
+    const url = new URL(`mail-${name}.png`, overflow);
+    document.querySelector(selector).style.backgroundImage = `url("${url}")`;
+  }
+</script>
+</html>

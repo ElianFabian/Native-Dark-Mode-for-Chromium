@@ -6,7 +6,7 @@
 
 Use Chromium's built-in dark mode on the websites and sections you choose. Save a rule once and the extension applies it when you return.
 
-**Version 0.16.2** improves contrast for sign-in backgrounds, tinted cards, and image-based logos. Simulated Native can also dim supported repeating textures. [Release notes](docs/RELEASE-0.16.2.md)
+**Version 0.17.0** adds video support to **Dim media**, simplifies the popup, and improves the contrast of small website icons and controls. Simulated Native now tones down intense backgrounds automatically. [Release notes](docs/RELEASE-0.17.0.md)
 
 This project was built with AI assistance using OpenAI Codex.
 
@@ -57,15 +57,15 @@ Click either screenshot to open it at full resolution.
 1. Visit an HTTP or HTTPS page and open the extension popup.
 2. For a new rule, the popup uses your **Rule defaults** (initially **Entire website**) and shows the site's base address. Select **Path section** to use the current tab's path without its query string or fragment. You can edit the URL before saving.
 3. Under **Website theme**, choose **Native**, **Simulated Native**, **Soft dark**, or **High contrast**, then click **Enable and save**. The extension remembers your choice for that website or section.
-4. Use **Disable and save** to keep a rule as an exclusion, or open **Manage rules** to edit, search, or remove saved rules.
+4. Use **Disable and save** to keep a rule as an exclusion, or open **Manage rules** from the top toolbar to edit, search, or remove saved rules. The puzzle button opens the browser’s extension settings.
 
 On protected extension stores, internal browser or extension pages, and detected PDF viewers, the popup shows a warning explaining why darkening is unavailable and disables the rule controls. You can still open **Manage rules**. Detection cannot identify every embedded viewer in advance.
 
 **Simulated Native** softens bright decorative separators by default. Use **Emphasize separators** to choose Off, Very low, Low, Medium, High, or Maximum. Higher levels strengthen eligible separators, card edges, and compact icon controls without resizing them. Eligible uniform colored frames keep their adapted Off color and gain visual stroke weight inward, preserving selection/status colors and existing soft shadows. Off adds no optional edge, but keeps the theme’s normal borders and contrast repairs. The rule shares this level across **Simulated Native**, **Soft dark**, and **High contrast** for the website or section it covers and includes it in backups.
 
-In **Simulated Native**, enable **Dim intense backgrounds** below the theme choices in the popup or rule manager to tone down large, vividly colored backgrounds, including supported repeating textures. It starts off. **Rule defaults** can opt new rules in, and backups retain the setting.
+**Simulated Native** automatically tones down large, vividly colored backgrounds, including supported repeating textures. Small accents and ordinary images retain their separate rendering behavior. Older backups can still be imported. Any saved choice for **Dim intense backgrounds** is ignored.
 
-Use **Dim images** near the top of the popup to reduce the brightness of large images across websites. Use the slider to dim images by 5% to 90%, starting at 35%. The popup remembers one switch and level for all websites, including pages that supply their own dark theme.
+Use **Dim media** near the top of the popup to reduce the brightness of large images and embedded videos. The slider ranges from 5% to 90%, starting at 35%. One switch and level apply across websites, including pages with their own dark theme.
 
 In the rule manager, open **Rule defaults** to choose the theme, separator level, scope, and domain switches for new rules. Entire website and Path section keep separate domain settings. Path section also lets you choose whether to include subpaths. Existing rules keep their settings. The parent-domain and regional-domain switches apply where the address supports them.
 

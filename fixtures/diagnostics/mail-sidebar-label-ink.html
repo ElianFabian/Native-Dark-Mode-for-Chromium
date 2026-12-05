@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Gmail sidebar label fill · source evidence and modeled clipping</title>
+<style>
+  body { margin: 24px; background: #19171d; color: #eee; font: 16px system-ui; }
+  nav { width: 280px; padding: 8px; background: #20232a; }
+  [data-tooltip] > div { display: flex; align-items: center; min-height: 32px; }
+  a { color: inherit; }
+  button { margin-left: auto; }
+  .tag { width: 20px; height: 20px; margin-right: 18px; background-color: #fff; }
+  .clipped { clip-path: polygon(16% 25%, 64% 25%, 88% 50%, 64% 75%, 16% 75%); }
+  .masked { mask: center / 20px 20px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 5h10l5 5-5 5H3z'/%3E%3C/svg%3E"); }
+  .colored { background-color: #eb8e46; }
+</style>
+<nav aria-label="Labels">
+  <div data-tooltip="Clipped label"><div>
+    <div></div><div class="tag clipped" id="clipped"></div>
+    <div><span><a href="#clipped-label">Clipped label</a></span></div>
+    <div><button aria-haspopup="menu" aria-label="Clipped label options">⋮</button></div>
+  </div></div>
+  <div data-tooltip="Masked label"><div>
+    <div></div><div class="tag masked" id="masked"></div>
+    <div><span><a href="#masked-label">Masked label</a></span></div>
+    <div><button aria-haspopup="menu" aria-label="Masked label options">⋮</button></div>
+  </div></div>
+  <div data-tooltip="Colored label"><div>
+    <div class="tag clipped colored" id="colored"></div>
+    <div><a href="#colored-label">Colored label</a></div>
+    <div><button aria-haspopup="menu" aria-label="Colored label options">⋮</button></div>
+  </div></div>
+  <div data-tooltip="Ordinary tile"><div>
+    <div class="tag" id="tile"></div>
+    <div><a href="#tile-label">Ordinary tile</a></div>
+    <div><button aria-haspopup="menu" aria-label="Ordinary tile options">⋮</button></div>
+  </div></div>
+  <div data-tooltip="Unassociated decoration"><div>
+    <div class="tag clipped" id="decoration"></div>
+    <span>Unassociated decoration</span>
+  </div></div>
+</nav>

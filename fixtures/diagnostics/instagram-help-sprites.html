@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Instagram Help · filtered navigation sprites</title>
+<style>
+  body { margin: 0; background: white; font: 16px system-ui, sans-serif; color: #262626; }
+  nav { width: 360px; padding: 12px 16px; }
+  .row { display: flex; padding: 6px 0; gap: 12px; align-items: center; min-height: 43px; cursor: pointer; }
+  .slot { display: grid; place-items: center; width: 36px; height: 36px; }
+  i {
+    display: block; width: 24px; height: 24px; background-repeat: no-repeat;
+    background-position: 0 var(--crop);
+    filter: invert(.08) sepia(.1) saturate(2) saturate(2) saturate(1.66) hue-rotate(177deg) brightness(1.04) contrast(.91);
+  }
+  #readable { filter: brightness(0) invert(1); }
+  .row:hover, .row:focus-visible { background: #e4e6eb; }
+</style>
+<nav aria-label="Help topics">
+  <div class="row" role="button" aria-expanded="false" tabindex="0">
+    <div><div><div class="slot"><i id="compass" style="--crop:-2924px"></i></div></div></div><span>Features</span>
+  </div>
+  <div class="row" role="button" aria-expanded="true" tabindex="0">
+    <div class="slot"><i id="key" style="--crop:-3299px"></i></div><span>Account recovery</span>
+  </div>
+  <a class="row" href="#abuse"><div class="slot"><i id="abuse" style="--crop:-3324px"></i></div>Abuse, spam and scams</a>
+  <a class="row" href="#phone"><div class="slot"><i id="phone" style="--crop:-3024px"></i></div>Protect your account</a>
+  <div class="row" role="button" aria-expanded="false" tabindex="0">
+    <div><div><div class="slot"><i id="account" style="--crop:-3999px"></i></div></div></div><span>Manage your account</span>
+  </div>
+  <div class="row" role="button" aria-expanded="false" tabindex="0"><div class="slot"><i id="security" style="--crop:-3199px"></i></div><span>Safety</span></div>
+  <div class="row" role="button" aria-expanded="false" tabindex="0"><div class="slot"><i id="privacy" style="--crop:-3374px"></i></div><span>Privacy and reporting</span></div>
+  <div class="row" role="button" aria-expanded="false" tabindex="0"><div class="slot"><i id="policies" style="--crop:-3699px"></i></div><span>Terms and policies</span></div>
+  <div class="row" role="button" aria-expanded="false" tabindex="0"><div class="slot"><i id="other" style="--crop:-2874px"></i></div><span>Other help resources</span></div>
+  <div class="row" role="button" aria-disabled="true" tabindex="0"><div class="slot"><i id="disabled" style="--crop:-2924px"></i></div><span>Disabled</span></div>
+  <a class="row" href="#denied"><div class="slot"><i id="denied" style="--crop:-2924px"></i></div>Unreadable resource</a>
+  <a class="row" href="#colored"><div class="slot"><i id="colored" style="--crop:-1476px"></i></div>Original multicolor crop</a>
+  <a class="row" href="#readable"><div class="slot"><i id="readable" style="--crop:-2924px"></i></div>Already bright ink</a>
+</nav>
+<script>
+  const asset = new URL('/cors/diagnostics/site-assets/instagram-help-icons.webp', location.href);
+  asset.hostname = 'localhost';
+  document.querySelectorAll('i').forEach(element => {
+    const url = element.id === 'denied' ? asset.href.replace('/cors/', '/fixtures/') : asset.href;
+    element.style.backgroundImage = `url("${url}")`;
+  });
+</script>
+</html>

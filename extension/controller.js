@@ -1,6 +1,5 @@
-export function websitePresetOptions({ preset, emphasizeSeparators, attenuateIntenseBackgrounds }) {
-  return { preset, ...(emphasizeSeparators ? { emphasizeSeparators } : {}),
-    ...(preset === 'chromium' && attenuateIntenseBackgrounds === true ? { attenuateIntenseBackgrounds: true } : {}) };
+export function websitePresetOptions({ preset, emphasizeSeparators }) {
+  return { preset, ...(emphasizeSeparators ? { emphasizeSeparators } : {}) };
 }
 
 export class DarkModeController {
@@ -54,7 +53,7 @@ export class DarkModeController {
         return this.applyNative(tabId, false, state, settings);
       }
       const next = state.preset === preset && state.emphasizeSeparators === settings.emphasizeSeparators &&
-        state.iconCdnOrigin === iconCdnOrigin && state.attenuateIntenseBackgrounds === settings.attenuateIntenseBackgrounds
+        state.iconCdnOrigin === iconCdnOrigin
         ? state : { enabled: true, ...settings };
       if (next !== state) await this.write(tabId, next);
       try { await this.sendPreset(tabId, settings, rule.immediate); }

@@ -295,7 +295,6 @@
   let elements;
   let revision = 0;
   let emphasizeSeparators = false;
-  let attenuateIntenseBackgrounds = false;
   let enabledIconCdn;
   const cdnIconStages = new Map();
   const notedIconCdns = new Set();
@@ -1312,14 +1311,15 @@
     return readableColor(transformed || original, backdrop, minimum) ?? transformed;
   }
 
-  async function sampleStaticBackground(source, width, height, size, position, repeat, inspectPixels, cdn, maxSourceDimension = 4096, wholeWordmark = false) {
+  async function sampleStaticBackground(source, width, height, size, position, repeat, inspectPixels, cdn, maxSourceDimension = 4096,
+    { wholeWordmark = false, authoredFilter } = {}) {
     const mode = new URL(source).origin === location.origin ? 'same-origin' : 'cors';
-    let resource = await readImageResource(source, mode, wholeWordmark ? 32768 : undefined) ??
+    let resource = await readImageResource(source, mode, authoredFilter ? 65536 : wholeWordmark ? 32768 : undefined) ??
       (cdn ? await readCompactCdnIcon(source, cdn) : null);
     if (wholeWordmark && resource?.type === 'image/avif') {
       resource = await readImageResource(source, mode, 32768, 'reload', { Accept: 'image/webp,image/png' });
     }
-    if (!resource) return null;
+    if (!resource || (authoredFilter && resource.type !== 'image/webp')) return null;
     let decoder, objectUrl;
     try {
       const data = resource.data, view = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -1337,7 +1337,7 @@
           sourceWidth = view.getUint32(16); sourceHeight = view.getUint32(20);
         } else if (resource.type === 'image/gif' && data.length >= 10 && new TextDecoder().decode(data.subarray(0, 3)) === 'GIF') {
           sourceWidth = view.getUint16(6, true); sourceHeight = view.getUint16(8, true);
-        } else if (wholeWordmark && resource.type === 'image/webp' && data.length >= 30 &&
+        } else if ((wholeWordmark || authoredFilter) && resource.type === 'image/webp' && data.length >= 30 &&
             view.getUint32(0) === 0x52494646 && view.getUint32(8) === 0x57454250 &&
             view.getUint32(12) === 0x56503858 && view.getUint32(16, true) === 10 && !(data[20] & 2)) {
           // VP8X stores the extended WebP canvas size before the pixel data.
@@ -1378,6 +1378,7 @@
       const x = length(px, width - dw), y = length(py, height - dh);
       if (x === null || y === null) return null;
       if (wholeWordmark && (x !== 0 || y !== 0 || dw !== width || dh !== height || iw * height !== ih * width)) return null;
+      if (authoredFilter && (x > 0 || y > 0 || x + dw < width || y + dh < height)) return null;
       // A default repeat declaration is harmless if no repeated tile enters this crop.
       if (repeat !== 'no-repeat' && (x > 0 || y > 0 || x + dw < width || y + dh < height)) return null;
       const canvas = document.createElement('canvas');
@@ -1390,6 +1391,21 @@
       // pixels. Scale only this bounded crop's evidence floor; retain the
       // single-ink and transparency checks and the artwork default elsewhere.
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      if (authoredFilter) {
+        // Allow small channel shifts when decoding a compressed dark sprite.
+        if (!solidSilhouetteInk(pixels, 10, 28, 52)) return null;
+        // A colored fringe can be meaningful even when the opaque core is gray.
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] < 96) continue;
+          const [r, g, b] = pixels.subarray(i, i + 3);
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 16) return null;
+        }
+        context.clearRect(0, 0, width, height);
+        context.filter = authoredFilter;
+        if (context.filter === 'none') return null;
+        context.drawImage(image, x, y, dw, dh);
+        return solidSilhouetteInk(context.getImageData(0, 0, width, height).data, 10, 32);
+      }
       return inspectPixels ? inspectPixels(pixels, canvas.width, canvas.height, canvas, dw === iw && dh === ih) :
         solidSilhouetteInk(pixels, Math.min(16, Math.max(8, Math.ceil(canvas.width * canvas.height * .06))), 16);
     } catch { return null; }
@@ -1508,7 +1524,7 @@
     const key = JSON.stringify(['direct-wordmark', source, width, height, backdrop]);
     const crop = cachedBackgroundSample(element, key, () => sampleStaticBackground(source, width, height,
       size, ['0%', '0%'], 'no-repeat',
-      (pixels, w, h, canvas) => lightMixedWordmark(pixels, w, h, canvas, backdrop), undefined, 960, true));
+      (pixels, w, h, canvas) => lightMixedWordmark(pixels, w, h, canvas, backdrop), undefined, 960, { wholeWordmark: true }));
     return crop ? `background-image: url("${crop}") !important;` : '';
   }
 
@@ -1572,7 +1588,7 @@
     return pale ? `background-color: ${palettes[preset]?.surface ?? '#2e2a31'} !important; background-blend-mode: multiply !important;` : '';
   }
 
-  const intensePatternBackdrop = [66, 66, 66, 1];
+  const intensePatternBackdrop = [78, 78, 78, 1];
 
   function intensePatternPixels(pixels) {
     const first = pixels.subarray(0, 3);
@@ -1586,7 +1602,7 @@
   }
 
   function intenseRepeatingBackdrop(element, style) {
-    if (!attenuateIntenseBackgrounds || style.backgroundRepeat !== 'repeat' || style.backgroundSize !== 'auto' ||
+    if (preset !== 'chromium' || style.backgroundRepeat !== 'repeat' || style.backgroundSize !== 'auto' ||
         style.backgroundBlendMode !== 'normal' || style.backgroundClip === 'text' || style.maskImage !== 'none' ||
         style.opacity !== '1' || style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
         !element.matches('section,header,[role="banner"]') || element.closest(interactive) ||
@@ -1603,28 +1619,29 @@
         intensePatternPixels, undefined, 64));
   }
 
-  function compactBackgroundFilter(element, style, backdrop, pseudo = '') {
+  function compactBackgroundFilter(element, style, backdrop, pseudo = '', glyphContext = '') {
     // Most page elements have no compact resource. Reject them before walking
     // activation wrappers or querying a large ancestor's form descendants.
     const match = /^url\("([^"\\]+)"\)$/.exec(style.backgroundImage);
     if (!match) return '';
-    const width = pseudo ? parseFloat(style.width) : element.clientWidth;
-    const height = pseudo ? parseFloat(style.height) : element.clientHeight;
+    const width = pseudo ? parseFloat(style.width) : glyphContext ? element.offsetWidth : element.clientWidth;
+    const height = pseudo ? parseFloat(style.height) : glyphContext ? element.offsetHeight : element.clientHeight;
     if (!(width > 0 && height > 0 && height <= 48 && width <= 96)) return '';
     const indent = !pseudo && element.localName === 'a' ? parseFloat(style.textIndent) : 0;
     const hiddenLinkText = (indent <= -100000 || (indent <= -width * 2 && style.overflowX === 'hidden')) &&
       element.hasAttribute('href') && !element.childElementCount &&
       style.backgroundSize === 'contain' && style.backgroundRepeat === 'no-repeat';
     if (width > 48 && !hiddenLinkText) return '';
-    if (!backdrop || luminance(backdrop) >= .18 || style.filter !== 'none' || style.opacity !== '1' ||
+    if (!backdrop || luminance(backdrop) >= .18 || style.filter !== 'none' || (!glyphContext && style.opacity !== '1') ||
         style.mixBlendMode !== 'normal' || chromiumSrgb(style.backgroundColor)?.[3] !== 0 ||
-        style.maskImage !== 'none' || !(element.closest(interactive) || overlayActivationFrame(element)) || element.closest(':disabled,[aria-disabled="true"]') ||
+        style.maskImage !== 'none' || !(glyphContext || element.closest(interactive) || (pseudo && rowToolbarGlyphHost(element)) ||
+          overlayActivationFrame(element)) || (glyphContext !== 'button' && element.closest(':disabled,[aria-disabled="true"]')) ||
         element.matches('[role="img"]')) return '';
     const artwork = element.closest('[id*="logo" i],[class*="logo" i],[id*="avatar" i],[class*="avatar" i]');
     // A shared branding wrapper can contain a separate navigation landmark.
     // Protect named artwork inside that landmark and verify the link's crop as usual.
     if (artwork && !(hiddenLinkText && element.closest('nav,[role="navigation"]')?.contains(artwork) === false)) return '';
-    if (!pseudo && !hiddenLinkText && (Array.prototype.some.call(element.childNodes, textNode) ||
+    if (!pseudo && !glyphContext && !hiddenLinkText && (Array.prototype.some.call(element.childNodes, textNode) ||
         Array.from(element.children).some(child => {
           const paint = getComputedStyle(child);
           // Accessible labels can live inside a sprite without contributing
@@ -1638,7 +1655,8 @@
     if (!/^(?:https?:|data:image\/)/i.test(source)) return '';
     const position = [style.backgroundPositionX, style.backgroundPositionY];
     const cdn = compactCdnScope(source);
-    const key = JSON.stringify([source, width, height, style.backgroundSize, position, style.backgroundRepeat]) + (cdn ? '|cdn' : '');
+    const thinButtonCrop = glyphContext === 'button';
+    const key = JSON.stringify([source, width, height, style.backgroundSize, position, style.backgroundRepeat, thinButtonCrop]) + (cdn ? '|cdn' : '');
     let entry = compactBackgrounds.get(key);
     if (!entry) {
       if (compactBackgrounds.size >= 128) return '';
@@ -1650,7 +1668,7 @@
       }
       entry = { done: false, ink: null, users: new Set() }; compactBackgrounds.set(key, entry); compactBackgroundPending++;
       void compactBackgroundTask(() => sampleStaticBackground(source, width, height,
-        style.backgroundSize, position, style.backgroundRepeat, undefined, cdn)).then(ink => {
+        style.backgroundSize, position, style.backgroundRepeat, thinButtonCrop ? pixels => solidSilhouetteInk(pixels, 8, 8) : undefined, cdn)).then(ink => {
         recordCdnProof(source, cdn, ink);
         entry.ink = ink; entry.done = true;
         for (const user of entry.users) if (preset && user.isConnected && ink) scheduleDirtySurface(user);
@@ -1658,6 +1676,7 @@
       }).catch(() => { entry.done = true; entry.users.clear(); }).finally(finishCompactBackground);
     }
     if (!entry.done) { entry.users.add(element); return ''; }
+    if (glyphContext && entry.ink && Math.max(...entry.ink.slice(0,3)) - Math.min(...entry.ink.slice(0,3)) > 24) return '';
     return glyphContrastFilter(entry.ink,backdrop);
   }
 
@@ -1669,6 +1688,33 @@
     const target = contrastingGlyphInk(ink, backdrop, 7, true);
     const lift = Math.max(0, ...ink.slice(0, 3).map((channel, i) => (target[i] - channel) / (255 - channel || 1)));
     return `invert(1) brightness(${1 - Math.min(1, lift)}) invert(1)`;
+  }
+
+  function filteredNavigationSprite(element, style, backdrop) {
+    if (!element.matches('i:empty') || !backdrop || luminance(backdrop) >= .18 ||
+        style.filter === 'none' || style.filter.length > 240 ||
+        !/^(?:(?:brightness|contrast|invert|saturate|sepia|grayscale|hue-rotate)\(-?[\d.]+(?:deg|%)?\)(?: |$))+$/.test(style.filter) ||
+        style.backgroundSize !== 'auto' || style.backgroundRepeat !== 'no-repeat' || style.backgroundOrigin !== 'padding-box' ||
+        style.backgroundBlendMode !== 'normal' || chromiumSrgb(style.backgroundColor)?.[3] !== 0 ||
+        style.opacity !== '1' || style.maskImage !== 'none' || style.mixBlendMode !== 'normal' ||
+        style.transform !== 'none' || style.clipPath !== 'none' || paintedBorderSides(style).length ||
+        element.style.getPropertyPriority('filter') === 'important' ||
+        element.closest(':disabled,[aria-disabled="true"],[role="img"]')) return '';
+    const control = element.closest(interactive);
+    if (!control?.closest('nav,[role="navigation"]') || !trimmedText(control, 160)) return '';
+    const source = /^url\("(https?:[^"\\]+)"\)$/.exec(style.backgroundImage)?.[1];
+    if (!source || !/\.webp(?:[?#]|$)/i.test(source)) return '';
+    const position = [style.backgroundPositionX, style.backgroundPositionY];
+    if (!position.every(value => /^(?:0|-\d+)px$/.test(value)) || position.every(value => value === '0px')) return '';
+    const { clientWidth: width, clientHeight: height } = element;
+    if (width < 12 || height < 12 || width > 40 || height > 40 ||
+        style.width !== `${width}px` || style.height !== `${height}px`) return '';
+    const authoredFilter = style.filter;
+    const key = JSON.stringify(['filtered-nav-sprite', source, width, height, position, authoredFilter]);
+    const ink = cachedBackgroundSample(element, key, () => sampleStaticBackground(source, width, height,
+      'auto', position, 'no-repeat', undefined, undefined, 8192, { authoredFilter }));
+    const lift = glyphContrastFilter(ink, backdrop);
+    return lift ? `${authoredFilter} ${lift}` : '';
   }
 
   async function contentSpriteDocument(source) {
@@ -1704,6 +1750,11 @@
     return contentSpriteSources.get(source);
   }
 
+  function absoluteMenuGlyphViewport(element, style) {
+    return style.position === 'absolute' && element.matches('[aria-hidden="true"]') &&
+      element.closest('[role="menuitem"]') && !element.closest('[aria-disabled="true"]');
+  }
+
   function contentSpriteFilter(element, hostStyle, getBackdrop) {
     const sprite=element.childElementCount===1&&element.firstElementChild;
     if(!(sprite instanceof HTMLElement))return '';
@@ -1711,7 +1762,7 @@
     const match=/^url\("([^"\\]+)"\)$/.exec(style.content??'');
     if(!match||sprite.childElementCount||element.textContent.trim()||style.position!=='absolute'||
         style.transform!=='none'||style.filter!=='none'||style.opacity!=='1'||style.mixBlendMode!=='normal'||
-        host.position!=='relative'||host.filter!=='none'||host.opacity!=='1'||host.transform!=='none'||host.maskImage!=='none'||
+        (host.position!=='relative'&&!absoluteMenuGlyphViewport(element,host))||host.filter!=='none'||host.opacity!=='1'||host.transform!=='none'||host.maskImage!=='none'||
         host.mixBlendMode!=='normal'||chromiumSrgb(host.backgroundColor)?.[3]!==0||
         style.backgroundImage!=='none'||chromiumSrgb(style.backgroundColor)?.[3]!==0||
         !element.closest(`${interactive},[role="checkbox"],[role="combobox"],[role="listbox"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="radio"]`)||
@@ -1797,13 +1848,53 @@
         !element.closest(`${interactive},[role="combobox"],[role="listbox"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]`)||element.closest(':disabled,[aria-disabled="true"]'))return '';
     const clip=getComputedStyle(parent),style=getComputedStyle(element),r=parent.getBoundingClientRect();
     const ink=chromiumSrgb(source.backgroundColor),backdrop=getBackdrop(parent);
+    const menuClip = absoluteMenuGlyphViewport(parent,clip);
     if(!ink||ink[3]!==1||source.backgroundImage!=='none'||source.filter!=='none'||source.opacity!=='1'||source.transform!=='none'||
         source.position!=='absolute'||!['hidden','clip'].includes(clip.overflowX)||!['hidden','clip'].includes(clip.overflowY)||
-        clip.position!=='relative'||r.width<=0||r.height<=0||r.width>48||r.height>48||
+        (clip.position!=='relative'&&!menuClip)||r.width<=0||r.height<=0||r.width>48||r.height>48||
         element.clientWidth*element.clientHeight>4194304||!backdrop||luminance(backdrop)>.18||
         !/^url\("[^"\\]+"\)$/.test(style.maskImage))return '';
-    const repaired=contrastingGlyphInk(ink,backdrop,7,true);
+    const repaired=contrastingGlyphInk(ink,backdrop,7,true) ?? (menuClip ? ink : null);
     return repaired?`background-color: ${rgba(repaired)} !important;`:'';
+  }
+
+  function inlineMaskInk(element, style, getBackdrop) {
+    // An inline, icon-sized mask can paint a glyph beside a label without
+    // belonging to an interactive control. The solid fill is the glyph ink.
+    if (!element.matches('span[aria-label=""]') || !element.style.maskImage ||
+        element.childNodes.length || element.closest(':disabled,[aria-disabled="true"]')) return '';
+    const width = parseFloat(style.width), height = parseFloat(style.height);
+    if (!(width > 0 && height > 0 && width <= 32 && height <= 32) ||
+        style.maskSize !== `${width}px ${height}px` || !/^url\("[^"\\]+"\)$/.test(style.maskImage) ||
+        style.backgroundImage !== 'none' || style.filter !== 'none' || style.opacity !== '1' ||
+        style.mixBlendMode !== 'normal') return '';
+    const ink = chromiumSrgb(authoredBackdropStyle(element).backgroundColor);
+    if (ink?.[3] !== 1 || Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) > 24) return '';
+    const backdrop = getBackdrop(element.parentElement ?? element.getRootNode().host);
+    if (!backdrop || luminance(backdrop) >= .18) return '';
+    const repaired = contrastingGlyphInk(ink, backdrop, 7, true);
+    return repaired ? `background-color: ${rgba(repaired)} !important;` : '';
+  }
+
+  function navigationLabelGlyphInk(element, style, getBackdrop) {
+    if ((style.maskImage === 'none' && style.clipPath === 'none') ||
+        style.backgroundImage !== 'none' || style.filter !== 'none' ||
+        style.mixBlendMode !== 'normal' || !element.matches('div:empty,span:empty')) return '';
+    const parent = element.parentElement;
+    if (!parent || parent.childElementCount > 6 || !parent.closest('[data-tooltip]') ||
+        !parent.closest('nav,[role="navigation"]') || element.closest(':disabled,[aria-disabled="true"]')) return '';
+    const rect = element.getBoundingClientRect();
+    if (rect.width < 12 || rect.width > 32 || rect.height < 12 || rect.height > 32 ||
+        parent.clientHeight > 64 || !parent.querySelector('a[href]') ||
+        !parent.querySelector(':is(button,[role="button"])[aria-haspopup="menu"]')) return '';
+    const source = authoredBackdropStyle(element);
+    const ink = chromiumSrgb(source.backgroundColor);
+    if (ink?.[3] !== 1) return '';
+    const backing = getBackdrop(parent);
+    if (!backing || luminance(backing) >= .18) return '';
+    const neutral = Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) <= 24;
+    const repaired = neutral ? contrastingGlyphInk(ink, backing, 4.5, true) ?? ink : ink;
+    return `background-color: ${rgba(repaired)} !important;`;
   }
 
   function toolbarColorIndicator(element) {
@@ -2665,6 +2756,61 @@
     return textBackdrop(element, cache, true);
   }
 
+  function transparentFooterBackground(footer, style) {
+    if (style.backgroundRepeat !== 'no-repeat') return false;
+    const source = /^url\("(https?:[^"\\]+)"\)$/.exec(style.backgroundImage)?.[1];
+    if (!source) return false;
+    return cachedBackgroundSample(footer, JSON.stringify(['transparent-footer-background', source]),
+      () => sampleStaticBackground(source, 32, 32, 'auto', ['0px','0px'], 'no-repeat',
+        (pixels, width, height, canvas, unscaled) => unscaled &&
+          pixels.every((value, index) => index % 4 !== 3 || value === 0), undefined, 32));
+  }
+
+  function footerTextBackdrop(element, simulated = false) {
+    const footer = element.closest('footer,[role="contentinfo"]');
+    if (!footer) return null;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return boundedDarkBackdrop(element, range.getBoundingClientRect(), simulated, footer);
+  }
+
+  function boundedDarkBackdrop(element, rect, simulated, footer) {
+    if (!rect.width || !rect.height) return null;
+    const layers = [];
+    for (let node = element, depth = 0; node && depth < 24; node = node.parentElement, depth++) {
+      const style = getComputedStyle(node);
+      if (style.opacity !== '1' || style.filter !== 'none' || style.backdropFilter !== 'none' ||
+          style.mixBlendMode !== 'normal' || style.maskImage !== 'none') return null;
+      if (style.backgroundImage !== 'none' && (node !== footer ||
+          !(footerImageOutsideText(footer, style, rect) || transparentFooterBackground(footer,style)))) return null;
+      const source = simulated ? authoredBackdropStyle(node) : style;
+      const fill = chromiumSrgb(source.backgroundColor);
+      if (!fill?.[3]) continue;
+      const bounds = node.getBoundingClientRect();
+      if (style.backgroundClip !== 'border-box' || bounds.left > rect.left || bounds.right < rect.right ||
+          bounds.top > rect.top || bounds.bottom < rect.bottom) return null;
+      const layer = (simulated && chromiumSurfaceColor(node,source,fill)) || fill;
+      layers.push(layer);
+      // Stop once the veil guarantees a dark backing even over white. A
+      // wallpaper painted as a sibling can hide the body's computed fill.
+      const brightest = layers.reduceRight((base,paint) => compositeColor(paint,base), [255,255,255,1]);
+      if (luminance(brightest) < .1) return brightest;
+      if (layer[3] === 1) return null;
+    }
+    return null;
+  }
+
+  function footerImageOutsideText(footer, style, text) {
+    if (style.backgroundRepeat !== 'no-repeat' || style.backgroundAttachment !== 'scroll' ||
+        style.backgroundOrigin !== 'padding-box' || style.backgroundPositionX !== '50%' ||
+        !/^url\("[^"\\]+"\)$/.test(style.backgroundImage)) return false;
+    const size = /^(\d+(?:\.\d+)?)px auto$/.exec(style.backgroundSize);
+    if (!size) return false;
+    const bounds = footer.getBoundingClientRect();
+    const center = (bounds.left + bounds.right + parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)) / 2;
+    return text.right <= center - Number(size[1]) / 2 || text.left >= center + Number(size[1]) / 2;
+  }
+
   function authoredSolidBackdrop(element) {
     const layers = [];
     for (let node = element, depth = 0; node && depth < 32; depth++) {
@@ -2728,9 +2874,9 @@
   }
 
   function broadAccentSurface(element, style, color) {
-    if (!attenuateIntenseBackgrounds) return null;
+    if (preset !== 'chromium') return null;
     const tag = element.localName;
-    const tone = () => color.map((channel, index) => index === 3 ? 1 : Math.round(22 + channel * .205));
+    const tone = () => color.map((channel, index) => index === 3 ? 1 : Math.round(22 + channel * .26));
     if (tag === 'html' || tag === 'body') {
       if (!isIntenseAccentFill(style, color)) return null;
       const view = document.documentElement;
@@ -3141,7 +3287,7 @@
         const limit = chipImage ? 256 : 160;
         if (width > limit || height > limit) return null;
         const pixels = artworkPixels(image, width, height);
-        const ink = solidSilhouetteInk(pixels) ?? (neutralBadge ? solidSilhouetteInk(pixels, 16, 24, true) : null);
+        const ink = solidSilhouetteInk(pixels) ?? (neutralBadge ? solidSilhouetteInk(pixels, 16, 24, 48) : null);
         return { kind: 'raster', ink };
       } finally {
         image.close();
@@ -3835,16 +3981,16 @@
     return changed ? `content: url("data:image/svg+xml,${encodeURIComponent(svg)}") !important;` : '';
   }
 
-  function solidSilhouetteInk(pixels, minimumOpaque = 16, maximumSpread = 8, requireDarkNeutral = false) {
+  function solidSilhouetteInk(pixels, minimumOpaque = 16, maximumSpread = 8, darkChannelLimit) {
     if (!pixels) return null;
     let ink, transparent = 0, opaque = 0;
     for (let index = 0; index < pixels.length; index += 4) {
       if (pixels[index + 3] < 32) transparent++;
       if (pixels[index + 3] < 224) continue;
       const color = [pixels[index], pixels[index + 1], pixels[index + 2], 1];
-      if (requireDarkNeutral) {
+      if (darkChannelLimit !== undefined) {
         const max = Math.max(color[0], color[1], color[2]), min = Math.min(color[0], color[1], color[2]);
-        if (max > 48 || max - min > 8) return null;
+        if (max > darkChannelLimit || max - min > 8) return null;
       }
       ink ??= color;
       if (color.some((channel, i) => Math.abs(channel - ink[i]) > maximumSpread)) return null;
@@ -4702,8 +4848,19 @@
     }).join('');
   }
 
+  function quantityControlInput(frame) {
+    if (frame?.localName !== 'div' || frame.firstElementChild?.localName !== 'label' ||
+        frame.childElementCount < 3 || frame.childElementCount > 4) return null;
+    const input = frame.querySelector(':scope > label > input[role="spinbutton"][id]');
+    if (!input?.id) return null;
+    const buttons = Array.from(frame.children).filter(child => child.matches('button[aria-label]') &&
+      child.getAttribute('aria-controls') === input.id);
+    return buttons.length === 2 ? input : null;
+  }
+
   function readableFieldBorder(element, backdrop) {
-    const proxy = selectProxyFrame(element);
+    const stepper = quantityControlInput(element);
+    const proxy = stepper || selectProxyFrame(element);
     if (!(element.matches(`${textInput},input[type="password"],input[type="email"],input[type="url"],input[type="tel"],input[type="number"]`) || proxy)) return '';
     const style = authoredBackdropStyle(element), fill = chromiumSrgb(style.backgroundColor);
     if (!fill || style.borderImageSource !== 'none') return '';
@@ -4725,6 +4882,11 @@
     const minimum = preset === 'contrast' ? 3 : 2.5;
     return paintedBorderSides(style).map(side => {
       const ink = chromiumSrgb(style[`border${side}Color`]), width = parseFloat(style[`border${side}Width`]);
+      if (stepper && style[`border${side}Style`] !== 'solid') return '';
+      if (stepper && ink?.[3] && width > 0 && width <= 2 &&
+          Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) > 32) {
+        return `border-${side.toLowerCase()}-color: ${rgba(ink)} !important;`;
+      }
       // Native bevel shading can darken an inset/outset side to one third of
       // its computed ink. When that fails on the dark fill, use a flat frame
       // of the same width/radius instead of compensating invisible CSS ink.
@@ -4942,11 +5104,15 @@
       color = foreground;
     const artwork = artworkRepair(element, style, background, surface);
     surface = artwork.backing ?? surface;
+    const iconOutside = () => backdropFor(element.parentElement ?? element.getRootNode().host);
+    const buttonGlyph = compactButtonBackgroundPaint(element, style, backdropFor, true);
     const artworkFilter = cardPaint?.filter ?? artwork.filter ??
-      (element instanceof HTMLImageElement ? linkedGlyphFilter(element, style, backdropFor) :
-        contentSpriteFilter(element,style,backdropFor) || compactBackgroundFilter(element, style, backdropFor(element.parentElement ?? element.getRootNode().host)));
+      (element instanceof HTMLImageElement ? (buttonGlyph ? '' : linkedGlyphFilter(element, style, backdropFor)) :
+        contentSpriteFilter(element,style,backdropFor) ||
+        (element.localName === 'i' && style.filter !== 'none' && filteredNavigationSprite(element, style, iconOutside())) ||
+        compactBackgroundFilter(element, style, iconOutside()));
     const intenseTile = intenseRepeatingBackdrop(element, style);
-    const artworkContent = (intenseTile ? `background-color: ${rgba(intensePatternBackdrop)} !important; background-blend-mode: multiply !important;` : '') ||
+    const artworkContent = buttonGlyph || (intenseTile ? `background-color: ${rgba(intensePatternBackdrop)} !important; background-blend-mode: multiply !important;` : '') ||
       paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdropFor) || directWordmarkPaint(element, style, backdropFor) ||
       darkPictureLogoPaint(element, backdropFor) ||
       (artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdropFor));
@@ -4964,7 +5130,7 @@
     const editable = (select || element.matches(textInput)) && !element.matches(':disabled, [aria-disabled="true"]');
     if ((hasText || editable) && foreground?.[3] && !imageLabel &&
         !element.closest(':disabled, [aria-disabled="true"]')) {
-      const backdrop = chromiumTextBackdrop(element, backdrops.solid);
+      const backdrop = (hasText && footerTextBackdrop(element,true)) || chromiumTextBackdrop(element, backdrops.solid);
       const fill = chromiumSrgb(style.webkitTextFillColor);
       if (backdrop && fill?.[3] > .2) {
         const explicitFill = style.webkitTextFillColor !== style.color;
@@ -5015,8 +5181,8 @@
       undimLabel = dim;
     }
     const separators = chromiumSeparators(element, style, backdrops, shadow ?? style.boxShadow);
-    const emptyControl = element.matches(interactive) && element.getAttribute('aria-label') &&
-      !element.childElementCount && !element.textContent.trim();
+    const rowGlyph = rowSelectionGlyphHost(element);
+    const emptyControl = !rowGlyph && generatedControlGlyphHost(element);
     const icon = controlSprite(element, style);
     // An expandable control can already use a light sprite. Blind inversion would darken it.
     const expander = !icon && expanderPaint(element, style, backdropFor);
@@ -5024,7 +5190,8 @@
     const lightIcon = iconBackdrop && luminance(iconBackdrop) < .18 ? icon : null;
     const pseudoStyles = emptyControl ? (carousel && glyphBackdrop ? [] : controlGlyphPaint(element, style, backdropFor)) :
       headingBackground ? headingPseudoGradients(element) : labelPseudoSurfaces(element, background, surface);
-    if (labeledGlyphHost(element, style) && (hasText || element.firstElementChild)) {
+    if (rowGlyph) pseudoStyles.push(...rowSelectionGlyphPaint(element,rowGlyph,style,backdropFor));
+    if (!rowGlyph && labeledGlyphHost(element, style) && (hasText || element.firstElementChild)) {
       pseudoStyles.push(...labeledControlGlyphs(element, backdropFor));
     }
     const linkEdge = emphasizeSeparators && raised &&
@@ -5039,7 +5206,9 @@
     if (clippedEdge) pseudoStyles.push([':not(:focus-visible)', clippedEdge]);
     const embeddedWordmark=embeddedControlWordmarkPaint(element,backdropFor);
     if(embeddedWordmark)pseudoStyles.push(['',embeddedWordmark]);else pseudoStyles.push(...backgroundArtworkPaint(element, style, backdropFor));
-    const maskedInk=clippedMaskInk(element,backdropFor);if(maskedInk)pseudoStyles.push(['',maskedInk]);
+    const maskedInk = navigationLabelGlyphInk(element, style, backdropFor) ||
+      inlineMaskInk(element, style, backdropFor) || clippedMaskInk(element, backdropFor);
+    if (maskedInk) pseudoStyles.push(['',maskedInk]);
     const toolbarText=toolbarControlText(element,backdropFor);if(toolbarText)pseudoStyles.push(['',toolbarText]);
     const compactLabel=compactControlLabel(element,backdropFor);if(compactLabel)pseudoStyles.push(['',compactLabel]);
     const embeddedCanvas=embeddedCanvasPaint(element);if(embeddedCanvas)pseudoStyles.push(['',embeddedCanvas]);
@@ -5190,7 +5359,6 @@
       return repair ? [[` > span > span:nth-child(${index + 1})`, `background-color: ${rgba(repair)} !important;`]] : [];
     });
     if (ownFill?.[3] === 1) return against(ownFill);
-    if (preset === 'chromium' && !attenuateIntenseBackgrounds) return [];
     const box = button.getBoundingClientRect();
     if (!box.width || !box.height) return [];
     const surfaces = new Set(document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2)
@@ -5229,11 +5397,22 @@
             control = node;
             break;
           }
-          const pairedLabel = node === parent && node.matches('div,span') && node.childElementCount <= 3 &&
+          const adjacentLabel = depth === 1 && parent?.matches('span') && parent.childElementCount === 1 &&
+            !parent.textContent.trim();
+          const pairedLabel = (node === parent && node.matches('div,span') ||
+            adjacentLabel && node.matches('div,span,li')) && node.childElementCount <= 3 &&
             node.querySelectorAll('svg').length === 1 && !node.querySelector('img,video,canvas') &&
-            node.clientWidth <= 360 && node.clientHeight <= 80 && Array.prototype.some.call(node.children, child =>
-              child.matches('span,a[href]') && Array.prototype.some.call(child.childNodes, textNode));
-          if ((node.matches(`${heading},dt,label,span,p`) && Array.prototype.some.call(node.childNodes, textNode) || pairedLabel) &&
+            node.clientHeight <= 80 && Array.prototype.some.call(node.children, child => {
+              const label = child.matches(adjacentLabel ? 'span,a[href],p,div' : 'span,a[href]') &&
+                Array.prototype.some.call(child.childNodes, textNode);
+              const listAction = adjacentLabel && node.localName === 'li' && child.matches('button') &&
+                trimmedText(child, 160);
+              return (label || listAction) &&
+                (node === parent ? node.clientWidth <= 360 : child.getBoundingClientRect().width <= 360);
+            });
+          if ((node.matches(`${heading},dt,label,span,p`) && Array.prototype.some.call(node.childNodes, textNode) || pairedLabel ||
+              adjacentLabel && node.matches('div,li') && node.childElementCount <= 3 &&
+              Array.prototype.some.call(node.childNodes, textNode) && !node.querySelector('img,video,canvas')) &&
               node.textContent.trim().length <= 160) {
             labeledIcon = true;
             break;
@@ -5247,9 +5426,12 @@
     const labeledHost = host?.parentElement && getComputedStyle(host).cursor === 'pointer' &&
       Array.prototype.some.call(host.parentElement.childNodes, node =>
         node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    const disabled = element.closest(':disabled,[aria-disabled="true"]');
+    const disabledStepper = disabled && disabled === control && control.matches('button:disabled[aria-controls]') &&
+      quantityControlInput(control.parentElement)?.id === control.getAttribute('aria-controls');
     if (!(control || labeledIcon || hiddenIcon || wideStaticMark(element) || host?.closest(interactive) || labeledHost) ||
-        element.closest(':disabled,[aria-disabled="true"]') || host?.closest(':disabled,[aria-disabled="true"]')) return null;
-    return { parent, host, control };
+        (disabled && !disabledStepper) || host?.closest(':disabled,[aria-disabled="true"]')) return null;
+    return { parent, host, control, disabledStepper };
   }
 
   function svgIconPaint(element, getBackdrop, simulated = false, getLabelInk) {
@@ -5275,11 +5457,23 @@
     for (const nested of element.querySelectorAll('svg')) {
       if (svgLayerBackdrop(nested)) return null;
     }
-    const { parent, host, control } = context;
+    const { parent, host, control, disabledStepper } = context;
     const localBackdrop = svgLayerBackdrop(element) ?? ownBackdrop;
     const minimum = localBackdrop || (!simulated && control?.localName === 'header') ? 4.5 : 7;
     const paints = [];
     const ink = monochromeIconColor(element, paints);
+    if (disabledStepper) {
+      const backdrop = localBackdrop ?? getBackdrop(parent);
+      if (ink?.[3] !== 1 || !backdrop || luminance(backdrop) >= .18 ||
+          Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) > 32) return null;
+      const opacity = Number(authoredBackdropStyle(control).opacity);
+      if (!(opacity >= .35 && opacity <= 1)) return null;
+      const contrast = rgb => contrastRatio(luminance(compositeColor([...rgb.slice(0, 3), opacity], backdrop)), luminance(backdrop));
+      if (contrast(ink) >= 4.5) return null;
+      let gray = 160;
+      while (gray < 232 && contrast([gray, gray, gray]) < 4.5) gray += 4;
+      return { declarations: '', transition: null, pseudoStyles: svgPaintRules(element, paints, () => `rgb(${gray}, ${gray}, ${gray})`) };
+    }
     if (!ink) {
       const backdrop = localBackdrop ?? (control && getBackdrop(parent ?? host));
       const labelBackdrop = backdrop ?? getBackdrop(parent ?? host);
@@ -5426,8 +5620,133 @@
     return null;
   }
 
+  function rowToolbarGlyphHost(element) {
+    return element.matches('li:empty[data-tooltip]') && Boolean(element.getAttribute('data-tooltip').trim()) &&
+      element.parentElement?.matches('[role="toolbar"]') && Boolean(element.closest('tr,[role="row"]'));
+  }
+
+  function rowSelectionGlyphHost(element) {
+    const checkbox = '[role="checkbox"][aria-checked]';
+    const star = 'span[role="button"][aria-label][data-tooltip]';
+    const host = element.matches(`${checkbox},${star}`) ? element :
+      (element.matches('div:empty,span:empty') && element.parentElement?.matches(checkbox) ||
+       element instanceof HTMLImageElement && element.parentElement?.matches(star)) ? element.parentElement : null;
+    if (!host || !host.parentElement?.matches('td,[role="gridcell"]') ||
+        !host.parentElement.closest('tr,[role="row"]') || host.closest(':disabled,[aria-disabled="true"]') ||
+        host.childElementCount > 1 || Array.prototype.some.call(host.childNodes,textNode)) return null;
+    // The accessible name may also be the alt text on a 1px placeholder.
+    // Test the decoded placeholder before filtering any element containing it.
+    const child = host.firstElementChild;
+    if (child && (host.matches(checkbox) ? !child.matches('div:empty,span:empty') :
+        !(child instanceof HTMLImageElement) || child.naturalWidth !== 1 || child.naturalHeight !== 1)) return null;
+    const {width,height} = element.getBoundingClientRect();
+    return width > 0 && height > 0 && width <= 32 && height <= 32 ? host : null;
+  }
+
+  function transparentRowPlaceholder(image, element) {
+    if (!image?.currentSrc) return false;
+    const source = image.currentSrc;
+    return cachedBackgroundSample(element, JSON.stringify(['row-placeholder', source]),
+      () => sampleStaticBackground(source, 1, 1, '1px 1px', ['0px','0px'], 'no-repeat',
+        (pixels, width, height, canvas, unscaled) => unscaled && pixels[3] === 0, undefined, 1));
+  }
+
+  function compactButtonBackgroundPaint(element, style, getBackdrop, simulated = false) {
+    if (style.backgroundImage === 'none' || style.backgroundRepeat !== 'no-repeat' ||
+        element.offsetWidth < 12 || element.offsetWidth > 32 || element.offsetHeight < 12 ||
+        element.offsetHeight > 32 || Number(style.opacity) < .35) return '';
+    const image = element instanceof HTMLImageElement;
+    const rowAction = rowToolbarGlyphHost(element);
+    const wrapper = element.parentElement;
+    const control = rowAction ? element : image ? wrapper : wrapper?.parentElement;
+    if (rowAction ? Boolean(control.closest(':disabled,[aria-disabled="true"]')) :
+        !control?.matches('[role="button"][aria-label][data-tooltip]') ||
+        control.childElementCount > 2 || Array.prototype.some.call(control.childNodes,textNode) ||
+        !control.getAttribute('aria-label').trim()) return '';
+    if (image) {
+      if (element.naturalWidth !== 1 || element.naturalHeight !== 1 ||
+          [...control.children].some(child=>child!==element && !child.matches('[aria-hidden="true"]'))) return '';
+    } else if (!rowAction) {
+      // Some icon-only menu buttons paint a tiny CSS silhouette on a nested
+      // leaf, with a separate wrapper for the focus and hover affordances.
+      // A split selection button can also keep its checkbox beside the leaf.
+      const split = element.matches('div[aria-hidden="true"],span[aria-hidden="true"]') &&
+        !element.childElementCount && !element.textContent.trim() && control.getAttribute('aria-haspopup') === 'true' &&
+        wrapper.childElementCount === 2 && [...wrapper.children].some(child=>child.matches('[role="checkbox"][aria-checked]'));
+      if ((!split && (!element.matches('div:empty,span:empty') || wrapper.childElementCount !== 1)) ||
+          !control.hasAttribute('aria-expanded') || control.closest(':disabled,[aria-disabled="true"]') ||
+          Array.prototype.some.call(wrapper.childNodes,textNode) ||
+          [...control.children].some(child=>child!==wrapper && (child.offsetWidth && child.offsetHeight))) return '';
+    }
+    const backingHost = rowAction ? wrapper : control;
+    const backdrop = boundedDarkBackdrop(backingHost,element.getBoundingClientRect(),simulated) ?? getBackdrop(backingHost);
+    if (!backdrop || luminance(backdrop) >= .18 || (image && !transparentRowPlaceholder(element,element))) return '';
+    const filter = compactBackgroundFilter(element,style,backdrop,'','button');
+    if (!filter) return '';
+    const disabled = control.matches('[aria-disabled="true"]');
+    const gray = disabled ? 240 : 255;
+    const target = disabled ? 3.2 : 4.5;
+    const limit = disabled ? .65 : .85;
+    const authoredOpacity = Number(authoredBackdropStyle(element).opacity);
+    let opacity = authoredOpacity;
+    while (opacity < limit &&
+        contrastRatio(luminance(compositeColor([gray,gray,gray,opacity],backdrop)),luminance(backdrop)) < target) {
+      opacity = Math.min(limit, Math.round((opacity + .02) * 100) / 100);
+    }
+    return `filter: ${disabled ? 'brightness(0) invert(0.94)' : filter} !important;` +
+      (opacity > authoredOpacity ? `opacity: ${opacity} !important;` : '');
+  }
+
+  function rowSelectionGlyphPaint(element, host, ownStyle, getBackdrop) {
+    const isCheckbox = host.getAttribute('role') === 'checkbox';
+    const backdrop = getBackdrop(element.parentElement);
+    if (!backdrop || luminance(backdrop) >= .18) return [];
+    const fixes = [];
+    for (const suffix of ['', '::before', '::after']) {
+      const style = suffix ? getComputedStyle(element,suffix) : ownStyle;
+      const source = suffix ? style : authoredBackdropStyle(element);
+      if (style.filter !== 'none' || style.mixBlendMode !== 'normal' ||
+          (suffix && (style.content !== '""' || ![style.width,style.height].every(value => parseFloat(value) > 0 && parseFloat(value) <= 32)))) continue;
+      const opacity = Number(ownStyle.opacity) * (suffix ? Number(style.opacity) : 1) *
+        (host !== element ? Number(getComputedStyle(host).opacity) : 1);
+      if (!(opacity >= .3 && opacity <= 1)) continue;
+      const repair = value => {
+        const ink = chromiumSrgb(value);
+        if (!ink?.[3] || Math.max(...ink.slice(0,3)) - Math.min(...ink.slice(0,3)) > 24) return '';
+        const ratio = color => contrastRatio(luminance(compositeColor(color,backdrop)),luminance(backdrop));
+        if (ratio([...ink.slice(0,3),ink[3]*opacity]) >= 3) return '';
+        let gray = 144;
+        while (gray < 252 && ratio([gray,gray,gray,opacity]) < 4) gray += 4;
+        return `rgb(${gray}, ${gray}, ${gray})`;
+      };
+      const declarations = [];
+      if (isCheckbox) for (const side of paintedBorderSides(style)) {
+        if (style[`border${side}Style`] !== 'solid' || parseFloat(style[`border${side}Width`]) > 3) continue;
+        const ink = repair(source[`border${side}Color`]);
+        if (ink) declarations.push(`border-${side.toLowerCase()}-color: ${ink} !important;`);
+      }
+      if (style.maskImage !== 'none') {
+        const ink = repair(source.backgroundColor);
+        if (ink) declarations.push(`background-color: ${ink} !important;`);
+      } else if (style.backgroundImage !== 'none' &&
+          (suffix || isCheckbox || !host.firstElementChild || transparentRowPlaceholder(host.firstElementChild,element))) {
+        const filter = compactBackgroundFilter(element,style,backdrop,suffix,'row');
+        if (filter) declarations.push(`filter: ${filter} !important;`);
+      }
+      if (declarations.length) fixes.push([suffix,declarations.join('')]);
+    }
+    return fixes;
+  }
+
+  function generatedControlGlyphHost(element) {
+    return (element.matches(interactive) && Boolean(element.getAttribute('aria-label')) &&
+      !element.childElementCount && !element.textContent.trim()) || rowToolbarGlyphHost(element);
+  }
+
   function controlGlyphPaint(element, controlStyle, getBackdrop) {
     if (element.matches(':disabled,[aria-disabled="true"]')) return [];
+    const rowAction = rowToolbarGlyphHost(element);
+    if (rowAction && element.closest('[aria-disabled="true"]')) return [];
     const background = chromiumSrgb(controlStyle.backgroundColor);
     const backdrop = getBackdrop(element) ?? (background?.[3] === 1 ? background : null);
     const direction = carouselDirection(element);
@@ -5440,6 +5759,11 @@
     for (const pseudo of ['::before', '::after']) {
       const style = getComputedStyle(element, pseudo);
       if (style.content === 'none' || style.content === 'normal') continue;
+      if (rowAction && (style.content !== '""' || style.opacity !== '1' || style.filter !== 'none' ||
+          style.mixBlendMode !== 'normal' || ![style.width, style.height].every(value => {
+            const length = parseFloat(value);
+            return length > 0 && length <= 48;
+          }))) continue;
       const declarations = [];
       const lighten = (property, value) => {
         const color = chromiumSrgb(value);
@@ -5455,6 +5779,10 @@
         const filter = !glyph && compactBackgroundFilter(element, style, backdrop, pseudo);
         if (image) declarations.push(`background-image: ${image} !important;`);
         else if (filter) declarations.push(`filter: ${filter} !important;`);
+      }
+      if (rowAction) {
+        if (declarations.length) fixes.push([pseudo, declarations.join('')]);
+        continue;
       }
       for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
         if (parseFloat(style[`border${side}Width`]) > 0) {
@@ -5747,7 +6075,8 @@
 
   const observationOptions = { subtree: true, childList: true, characterData: true,
     attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'hidden', 'open', 'data-theme', 'href',
-      'aria-current', 'aria-selected', 'aria-label', 'aria-disabled', 'aria-hidden', 'aria-expanded', marker, transitionMarker] };
+      'aria-current', 'aria-selected', 'aria-label', 'aria-disabled', 'aria-hidden', 'aria-expanded', 'aria-checked', 'aria-pressed',
+      marker, transitionMarker] };
   const chromiumObservationOptions = { subtree: true, childList: true, characterData: true,
     attributes: true, attributeOldValue: true };
 
@@ -6044,6 +6373,14 @@
     }
     const path = event.composedPath();
     const crossed = element => !(event.relatedTarget instanceof Node && element.contains(event.relatedTarget));
+    const row = path.find(node => node instanceof HTMLElement && node.matches('tr,[role="row"]'));
+    if (row && crossed(row)) {
+      const actions = [...row.querySelectorAll('[role="toolbar"] > li:empty[data-tooltip]')].filter(rowToolbarGlyphHost);
+      if (actions.length && actions.length <= 16) {
+        hoverTargets.add(row);
+        for (const action of actions) hoverTargets.add(action);
+      }
+    }
     const control = path.find(node => node instanceof HTMLElement && node.matches(interactive));
     if (control && crossed(control) && (raisedLinks.has(control) || control.closest('nav,[role="navigation"]') ||
         control.querySelector('svg') || compactTextControl(control) || flowImageLinkLabels(control))) {
@@ -6442,15 +6779,18 @@
           if (/^(?:url|image-set)\(/.test(style.backgroundImage)) repaired += ' carousel-sprite';
         }
       }
-      const pseudoStyles = labeledGlyphHost(element, style) && (hasText || element.firstElementChild) ?
+      const rowGlyph = rowSelectionGlyphHost(element);
+      const pseudoStyles = !rowGlyph && labeledGlyphHost(element, style) && (hasText || element.firstElementChild) ?
         labeledControlGlyphs(element, backdrop) : [];
-      if (!direction && element.matches(interactive) && element.hasAttribute('aria-label') &&
-          !element.childElementCount && !element.textContent.trim()) {
+      if (rowGlyph) pseudoStyles.push(...rowSelectionGlyphPaint(element,rowGlyph,style,backdrop));
+      if (!rowGlyph && !direction && generatedControlGlyphHost(element)) {
         pseudoStyles.push(...controlGlyphPaint(element, style, backdrop));
       }
       const embeddedWordmark=embeddedControlWordmarkPaint(element,backdrop);
       if(embeddedWordmark)pseudoStyles.push(['',embeddedWordmark]);else pseudoStyles.push(...backgroundArtworkPaint(element, style, backdrop));
-      const maskedInk=clippedMaskInk(element,backdrop);if(maskedInk)pseudoStyles.push(['',maskedInk]);
+      const maskedInk = navigationLabelGlyphInk(element, style, backdrop) ||
+        inlineMaskInk(element, style, backdrop) || clippedMaskInk(element, backdrop);
+      if (maskedInk) pseudoStyles.push(['',maskedInk]);
       const toolbarText=toolbarControlText(element,backdrop);if(toolbarText)pseudoStyles.push(['',toolbarText]);
       const compactLabel=compactControlLabel(element,backdrop);if(compactLabel)pseudoStyles.push(['',compactLabel]);
       const embeddedCanvas=embeddedCanvasPaint(element);if(embeddedCanvas)pseudoStyles.push(['',embeddedCanvas]);
@@ -6501,9 +6841,13 @@
         const edge = raisedSurfaceEdge(style, backdrop(element), backdrop(parent), style.boxShadow);
         if (edge) pseudoStyles.push([':not(:focus-visible)', edge]);
       }
-      const filter = element instanceof HTMLImageElement ? linkedGlyphFilter(element, style, backdrop) :
-        contentSpriteFilter(element,style,backdrop) || compactBackgroundFilter(element, style, backdrop(element.parentElement ?? element.getRootNode().host));
-      const artworkContent = paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdrop) ||
+      const iconOutside = () => backdrop(element.parentElement ?? element.getRootNode().host);
+      const buttonGlyph = compactButtonBackgroundPaint(element, style, backdrop);
+      const filter = element instanceof HTMLImageElement ? (buttonGlyph ? '' : linkedGlyphFilter(element,style,backdrop)) :
+        contentSpriteFilter(element,style,backdrop) ||
+        (element.localName === 'i' && style.filter !== 'none' && filteredNavigationSprite(element, style, iconOutside())) ||
+        compactBackgroundFilter(element, style, iconOutside());
+      const artworkContent = buttonGlyph || paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdrop) ||
         directWordmarkPaint(element, style, backdrop) ||
         darkPictureLogoPaint(element, backdrop) ||
         (artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdrop));
@@ -6527,7 +6871,7 @@
       if (roles.includes(' image-label') || !(hasText || select)) continue;
       if (element.closest('[disabled], [aria-disabled="true"]')) continue;
       const color = srgb(getComputedStyle(element).webkitTextFillColor);
-      const background = backdrop(element);
+      const background = footerTextBackdrop(element) ?? backdrop(element);
       if (!color?.[3]) continue;
       const accent = authoredAccentInk(element, background, minimum);
       if (accent) {
@@ -6569,7 +6913,13 @@
       artworkContrast.delete(event.target);
       neutralImageProbes.delete(event.target);
       const wrapper = event.target.parentElement;
-      if (sampledElements.has(event.target) && chipImageHost(event.target)) {
+      if (rowSelectionGlyphHost(event.target) ||
+          wrapper?.matches('[role="button"][aria-label][data-tooltip]') &&
+          event.target.naturalWidth === 1 && event.target.naturalHeight === 1 &&
+          getComputedStyle(event.target).backgroundImage !== 'none') {
+        scheduleDirtySurface(event.target);
+        scheduleDirtySurface(wrapper);
+      } else if (sampledElements.has(event.target) && chipImageHost(event.target)) {
         if (preset === 'chromium') scheduleDirtySurface(event.target);
         else schedule(event.target);
       } else if (preset === 'chromium' && wrapper?.childElementCount === 1 && sampledElements.has(wrapper)) schedule(wrapper);
@@ -6739,11 +7089,10 @@
       .replace(/(?:;\s*)+$/g, '').trim();
   }
 
-  function updatePaintPreferences(value, attenuation) {
+  function updatePaintPreferences(value) {
     const next = Object.hasOwn(separatorLevels, value) ? value : false;
-    if (emphasizeSeparators === next && attenuateIntenseBackgrounds === attenuation) return;
+    if (emphasizeSeparators === next) return;
     emphasizeSeparators = next;
-    attenuateIntenseBackgrounds = attenuation;
     inspectSignatures = new WeakMap();
     fullSignatures = new WeakMap();
     if (preset !== 'chromium') {
@@ -6783,9 +7132,8 @@
     if (dirtySurfaces.size && foregroundPaintFrame !== undefined) paintStateBeforeFrame();
   }
 
-  function setPreset(next, immediate = false, separators = false, cdn, attenuation = false) {
+  function setPreset(next, immediate = false, separators = false, cdn) {
     if (next !== 'chromium' && !Object.hasOwn(palettes, next)) next = undefined;
-    attenuation = next === 'chromium' && attenuation === true;
     if (!next || window !== window.top) cdn = undefined;
     const changingCdn = enabledIconCdn !== cdn;
     const switchingRenderer = sheet && next && next !== preset && [next, preset].includes('chromium');
@@ -6799,7 +7147,7 @@
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, transitionSheet];
     }
     if (preset === next) {
-      if (next) updatePaintPreferences(separators, attenuation);
+      if (next) updatePaintPreferences(separators);
       // A restored tab can receive a normal activation before its history
       // notification. Finish that initial viewport work even before rAF runs.
       if (next === 'chromium' && immediate && viewportPreloadAfter) paintStateBeforeFrame();
@@ -6807,7 +7155,6 @@
     }
     preset = next;
     emphasizeSeparators = Boolean(next) && Object.hasOwn(separatorLevels, separators) && separators;
-    attenuateIntenseBackgrounds = attenuation;
     if (!next) {
       observer.disconnect();
       document.removeEventListener('load', stylesLoaded, true);
@@ -7052,7 +7399,7 @@
     const request = ++revision;
     void chrome.runtime.sendMessage({ type: 'website-preset', restored }).then(response => {
       if (request === revision) setPreset(response?.preset, response?.immediate === true, response?.emphasizeSeparators,
-        response?.iconCdnOrigin, response?.attenuateIntenseBackgrounds);
+        response?.iconCdnOrigin);
       if (restored && window === window.top) {
         // Reconcile only after the restored document has consumed the current preset.
         return chrome.runtime.sendMessage({ type: 'website-restored' });
@@ -7077,15 +7424,14 @@
     const previous = preset;
     const previousSeparators = emphasizeSeparators;
     const previousCdn = enabledIconCdn;
-    const previousAttenuation = attenuateIntenseBackgrounds;
     const cdn = Object.hasOwn(message, 'iconCdnOrigin') ? message.iconCdnOrigin ?? undefined : previousCdn;
-    setPreset(message.preset, message.immediate === true, message.emphasizeSeparators, cdn, message.attenuateIntenseBackgrounds);
+    setPreset(message.preset, message.immediate === true, message.emphasizeSeparators, cdn);
     const root = document.documentElement;
     const style = root && getComputedStyle(root);
     const applied = !preset || Boolean(style && (preset === 'chromium'
       ? style.getPropertyValue(chromiumProbe).trim() === 'yes'
       : style.getPropertyValue(paletteProbe).trim() === palettes[preset]?.base));
-    if (!applied) setPreset(previous, false, previousSeparators, previousCdn, previousAttenuation);
+    if (!applied) setPreset(previous, false, previousSeparators, previousCdn);
     reply(applied);
   };
   chrome.runtime.onMessage.addListener(globalThis.nativeDarkModeWebsiteThemeListenerV4);

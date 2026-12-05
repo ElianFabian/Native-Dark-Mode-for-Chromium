@@ -1,7 +1,7 @@
 {
   "dimSiteImagesAmount": "Abdunklungsstärke",
-  "dimSiteImages": "Bilder abdunkeln",
-  "dimSiteImagesHelp": "Verringert die Helligkeit großer Bilder auf allen Websites.",
+  "dimSiteImages": "Medien abdunkeln",
+  "dimSiteImagesHelp": "Verringert die Helligkeit großer Bilder und von Videos auf allen Websites.",
   "pauseRules": "Alle Regeln pausieren",
   "resumeRules": "Regeln fortsetzen",
   "rulesPaused": "Gespeicherte Regeln sind pausiert.",
@@ -179,7 +179,5 @@
   "exportFullPrepared": "Export vorbereitet: {rules} Regeln, {trash} Papierkorbeinträge und Regelstandardwerte. Prüfen Sie die Browser-Downloads.",
   "importTrashSaved": "Papierkorb: {added} hinzugefügt, {skipped} unverändert.",
   "importDefaultsSaved": "Regelstandardwerte importiert.",
-  "errorBackupSection": "Die Bereiche der Sicherung sind ungültig oder nicht verfügbar.",
-  "attenuateIntenseBackgrounds": "Kräftige Hintergründe abdunkeln",
-  "attenuateIntenseBackgroundsHelp": "Gilt für große Flächen mit kräftigen Farben im simulierten nativen Modus."
+  "errorBackupSection": "Die Bereiche der Sicherung sind ungültig oder nicht verfügbar."
 }

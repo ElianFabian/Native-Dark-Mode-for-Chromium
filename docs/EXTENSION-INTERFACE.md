@@ -8,7 +8,7 @@ Keep the address, scope chips, and switches together. Show Include subpaths last
 
 Place Rule defaults beside the Rule editor heading. The manager uses a wider desktop workspace with space for all theme chips. The editor's activation and save actions share a row when space allows. While editing, Save settings and Cancel share that row. In Trash, stack Restore above Delete permanently and align both actions to the right.
 
-Keep the popup compact by grouping the site and rule status with the title and placing theme descriptions on their chips as tooltips. Preserve control sizes and allow wrapping and scrolling at larger text scales.
+Keep the popup compact by placing Manage rules and the icon buttons for Manage extension and Appearance in the top toolbar. Align the rule status to the right of the title. Place Dim media and its slider below the title and above the site address. Keep the slider visible and disabled while dimming is off. Preserve control sizes and allow wrapping and scrolling at larger text scales.
 
 Shorten the hostname in the middle only when its label runs out of room. Prefer keeping the registered domain and allow two lines with enlarged text. A shortened label exposes the full hostname by hover, keyboard focus, or activation and uses the full hostname as its accessible name.
 
@@ -32,9 +32,9 @@ The popup opens the matching saved rule or drafts a new one using Rule defaults.
 
 The popup shows the current rule status beside its title. An applied saved rule displays `on` on the toolbar icon. The popup also indicates a manual pause separately from the rule status. [Autodetect was retired](AUTODETECT-RETROSPECTIVE.md).
 
-The popup's global **Dim images** switch sits below the title and above the site status. It starts off. When enabled, it reveals a keyboard-accessible slider beside it with a visible percentage. The slider can wrap at larger text sizes and offers 5% to 90% dimming, with a default of 35%. Changing the slider updates all supported websites, including other open tabs. Turning the switch off saves the selected level for next time. The setting is independent of rule scope, pause state, and backups.
+The popup's global **Dim media** switch starts off. It dims large images and rendered HTML videos, including small previews. Its keyboard-accessible slider ranges from 5% to 90%, with a default of 35%. Changing the slider updates all supported websites, including other open tabs. Turning the switch off restores the original brightness and retains the selected level. The setting is independent of rule scope, pause state, and backups.
 
-The popup and manager show **Dim intense backgrounds** below the theme choices when Simulated Native is selected. It starts off for rules without a saved choice. Rule defaults can prefill it for new rules. A saved scope keeps its choice when switching themes, and version 4 backups preserve it for rules, Trash and defaults.
+Simulated Native tones down eligible intense backgrounds automatically. Version 4 imports accept and ignore the retired background preference in rules, Trash and defaults. Exports omit it.
 
 The popup keeps the selected separator level visible when Native is selected and disables the chips until a custom theme is selected.
 

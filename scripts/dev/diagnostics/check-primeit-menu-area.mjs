@@ -18,12 +18,12 @@ try {
       accent:bs.backgroundColor, box:[r.x,r.y,r.width,r.height], coverage:r.width*r.height/innerWidth/innerHeight};
   })()`;
   const results=[];
-  const green='rgb(84, 229, 13)', toned='rgb(39, 69, 25)';
+  const green='rgb(84, 229, 13)', toned='rgb(44, 82, 25)';
   const url=server.base+'/fixtures/diagnostics/primeit-menu-area.html';
   for(const theme of ['source','chromium']){
     const applied=theme==='chromium';
     const expected=applied?toned:green;
-    await browser.rule(url, theme, 'off', undefined, theme === 'chromium');
+    await browser.rule(url, theme);
     await page.send('Emulation.setDeviceMetricsOverride',{width:1200,height:760,deviceScaleFactor:1,mobile:false});
     await page.send('Page.navigate',{url});
     const hero=await until(()=>page.evaluate(`(() => {
