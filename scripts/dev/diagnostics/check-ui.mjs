@@ -126,7 +126,9 @@ try {
     const results=await Promise.all(manifest.map(async ({file})=>{
       const url='/fixtures/diagnostics/site-assets/'+encodeURIComponent(file);
       const decode=()=>{
-        if(file.endsWith('.woff2')) return new FontFace('Fixture font check', 'url("'+url+'")').load();
+        if(file.endsWith('.woff2') || file.endsWith('.ttf')) {
+          return new FontFace('Fixture font check', 'url("'+url+'")').load();
+        }
         const image=new Image();
         image.src=url;
         return image.decode();

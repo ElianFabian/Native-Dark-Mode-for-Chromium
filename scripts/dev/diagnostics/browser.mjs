@@ -74,7 +74,8 @@ export async function launchBrowser(executable, { extensionDirectory = path.join
   const profile = await mkdtemp(path.join(tmpdir(), 'ndm-lab-'));
   const sockets = [];
   const child = spawn(selected, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-background-networking',
-    '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--load-extension=${extensionDirectory}`,
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    extensionDirectory === null ? '--disable-extensions' : `--load-extension=${extensionDirectory}`,
     ...(insecureLocalOrigin ? ['--host-resolver-rules=MAP ndm-identity.test 127.0.0.1', '--no-proxy-server'] : []), 'about:blank'], { windowsHide: true, stdio: 'ignore' });
   let launchError, connection;
   child.on('error', error => { launchError = error; });
@@ -118,6 +119,13 @@ export async function launchBrowser(executable, { extensionDirectory = path.join
       const target = await until(async () => (await targets()).find(t => t.id === targetId), 'new tab');
       return { ...await connect(target.webSocketDebuggerUrl), targetId, close: () => connection.send('Target.closeTarget', { targetId }) };
     };
+    const isolation = {browserInstanceId:randomUUID(),profileId:path.basename(profile),processId:child.pid};
+    if (extensionDirectory === null) {
+      if ((await targets()).some(target => target.url.startsWith('chrome-extension://'))) {
+        throw Error('Unexpected extension target in the clean profile.');
+      }
+      return { open, close, isolation, version: await connection.send('Browser.getVersion') };
+    }
     const worker = await until(async () => (await targets()).find(t => t.type === 'service_worker' && t.url.endsWith('/background.js')), 'extension worker');
     let manager = await open(worker.url.replace('/background.js', '/options.html'));
     await until(() => manager.evaluate("document.readyState==='complete'"), 'extension manager');
@@ -157,7 +165,7 @@ export async function launchBrowser(executable, { extensionDirectory = path.join
         extensionContextAvailable: await manager.evaluate('Boolean(globalThis.chrome?.runtime?.id)').catch(() => false) };
     };
     const {rules} = await manager.evaluate("chrome.storage.local.get('rules')");
-    const isolation = {browserInstanceId:randomUUID(),profileId:path.basename(profile),processId:child.pid,initialRuleCount:Array.isArray(rules)?rules.length:0};
+    isolation.initialRuleCount = Array.isArray(rules) ? rules.length : 0;
     return { open, rule, close, rendererIdentity, inRendererWorld, reinjectRenderer, reloadExtension, isolation, version: await connection.send('Browser.getVersion') };
   } catch (error) { error.cleanup = await close(); throw error; }
 }

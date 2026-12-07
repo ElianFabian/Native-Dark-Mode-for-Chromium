@@ -30,6 +30,19 @@
     const top = node.getBoundingClientRect().top;
     return top >= innerHeight && top < innerHeight + 360;
   });
+  const plainTextControls = options.has('plain-text-controls');
+  if (plainTextControls) {
+    document.body.insertAdjacentHTML('beforeend', `<style>
+      .plain-text-controls>div{background:white}
+      .plain-text-generated p::before{content:"";display:inline-block;width:10px;height:10px;background:#aeb8c7}
+      .plain-text-framed p{border:1px solid #bbb;box-shadow:0 0 2px #aaa}
+      </style><section class="plain-text-controls">
+      <div><h2>Plain heading</h2><p>Plain paragraph</p></div>
+      <div class="plain-text-generated"><p>Generated marker</p></div>
+      <div class="plain-text-framed"><p>Framed label</p></div>
+      <div><a href="#control"><p>Linked label</p></a></div>
+      </section>`);
+  }
   const revealTrace = options.has('revealtrace');
   let locator;
   if (revealTrace) {
@@ -52,6 +65,29 @@
       assertAtTop();
       const entering = enteringTile();
       if (!entering) throw Error('Missing below-fold tile');
+      if (plainTextControls) {
+        const label = [...document.querySelectorAll('.card h2')].find(element=>{
+          const top = element.getBoundingClientRect().top;
+          return top>=innerHeight+8 && top<innerHeight+365;
+        });
+        if (!label) throw Error('Missing below-fold heading');
+        let revealed;
+        const labelPaint = (element, pseudo) => {
+          const style = getComputedStyle(element,pseudo);
+          return [style.color,style.webkitTextFillColor,style.backgroundColor,style.borderTopColor,style.boxShadow];
+        };
+        this.textReveal = () => revealed;
+        this.textSettled = () => ({
+          entering:labelPaint(label),
+          controls:[...document.querySelectorAll('.plain-text-controls h2,.plain-text-controls p')]
+            .map(element=>[labelPaint(element),labelPaint(element,'::before')])
+        });
+        function checkTextReveal() {
+          if (label.getBoundingClientRect().top<innerHeight) revealed = labelPaint(label);
+          else requestAnimationFrame(checkTextReveal);
+        }
+        requestAnimationFrame(checkTextReveal);
+      }
       if (revealTrace) {
         const r = entering.getBoundingClientRect(), m = locator.getBoundingClientRect();
         if (Math.abs(r.top-m.top)>1 || Math.abs(r.height-m.height)>1 || m.right>=r.left) throw Error('Misaligned tile locator');

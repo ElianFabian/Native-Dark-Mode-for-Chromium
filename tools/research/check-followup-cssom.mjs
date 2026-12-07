@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {mkdir,readFile,writeFile,cp} from 'node:fs/promises';
+import {instrumentFollowups} from './followup-scans.mjs';
+import {launchBrowser,closeBrowser,root,until} from '../../scripts/dev/diagnostics/browser.mjs';
+import {startServer} from '../../scripts/dev/diagnostics/server.mjs';
+import {expectedRendererIdentity,compareRendererIdentity,initializerFingerprint} from '../../scripts/dev/diagnostics/identity.mjs';
+const dir=path.join(root,'research-artifacts/diagnostics/followup-cssom-'+Date.now());
+const extension=path.join(dir,'extension');
+await mkdir(dir,{recursive:true});
+await cp(path.join(root,'extension'),extension,{recursive:true});
+const file=path.join(extension,'website-theme.js');
+let code=instrumentFollowups((await readFile(file,'utf8')).replaceAll('\r\n','\n'));
+const anchor='  requestPreset();\n})();';
+function controls() {
+  globalThis.followupTestReady = () => preset==='chromium' && !elements && !pending.size && idleBatch===undefined && viewportFrame===undefined && chromiumRefreshTimer===undefined;
+  globalThis.runFollowupTest = () => {
+    if (!followupTestReady()) throw Error('Queues must drain first');
+    const tick = () => {cancelIdleCallback(idleBatch);paintBatch({didTimeout:true,timeRemaining:()=>0});};
+    const target = document.getElementById('edge'), control = document.getElementById('control');
+    const authored = document.getElementById('changes').sheet;
+    const read = node => getComputedStyle(node).backgroundColor;
+    scheduleDocument();
+    tick();
+    const outgoing = elements;
+    if (!outgoing || !documentScan) throw Error('Outgoing scan must be active');
+    invalidateSourceSamples();
+    scheduleDocument();
+    for (let i=0;elements===outgoing && i<20;i++) tick();
+    if (elements===outgoing || !elements) throw Error('Follow-up did not start');
+    const beforeAudit = readFollowupProfile();
+    const before = [read(target),read(control)];
+    authored.insertRule('#edge {background-color: rgb(38,57,77)}',authored.cssRules.length);
+    for (let i=0;(elements || pending.size) && i<20;i++) tick();
+    if (elements || pending.size) throw Error('Follow-up did not drain');
+    const after = [read(target),read(control)];
+    return {before,after,beforeAudit,afterAudit:readFollowupProfile()};
+  };
+}
+code=code.replace(anchor,()=> '('+controls.toString()+')();\n'+anchor);
+new Function(code);
+await writeFile(file,code);
+const server=await startServer();
+let browser;
+try {
+ browser=await launchBrowser(undefined,{extensionDirectory:extension});
+ const url=server.base+'/fixtures/diagnostics/signature-invalidation.html?followup';
+ await browser.rule(url,'chromium');
+ const page=await browser.open('about:blank');
+ await page.send('Page.navigate',{url});
+ await until(()=>page.evaluate("document.readyState==='complete' && Boolean(document.getElementById('edge'))"),'fixture loaded');
+ await until(async()=>(await browser.inRendererWorld(page,function(){return globalThis.followupTestReady?.();}))[0]?.result,'queues drained');
+ const expected=await expectedRendererIdentity();
+ expected.initialized.renderer=initializerFingerprint(code,'nativeDarkModeWebsiteTheme');
+ const identity=compareRendererIdentity(expected,await browser.rendererIdentity(page));
+ assert.equal(identity.status,'match');assert.equal(identity.observed.preset,'chromium');
+ const result=(await browser.inRendererWorld(page,function(){return runFollowupTest();}))[0].result;
+ await writeFile(path.join(dir,'results.json'),JSON.stringify(result,null,2));
+ console.log(JSON.stringify(result));
+ assert.ok(result.afterAudit.signatureMatches>result.beforeAudit.signatureMatches,'Expected stable positive controls');
+ assert.ok(result.afterAudit.changedPaint>result.beforeAudit.changedPaint,'Retained signature shortcut would miss the new paint');
+ assert.equal(result.after[0],'rgb(38, 57, 77)');
+ assert.notEqual(result.before[0],result.after[0]);
+ assert.equal(result.before[1],result.after[1]);
+} finally { try {await closeBrowser(browser);} finally {await server.close();console.log(dir);} }

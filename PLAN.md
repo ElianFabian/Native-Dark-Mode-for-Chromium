@@ -1,5 +1,7 @@
 # Validation plan — native dark mode in Chromium
 
+For the current renderer performance investigation, see the [measurement plan and progress tracker](docs/RENDERER-PERFORMANCE-PLAN.md).
+
 Brave was the initial test browser. To verify another Chromium build, load the
 extension, enable a rule on the local fixture, navigate within and outside its
 scope, and reload the browser to confirm that the rule persists. Test optional

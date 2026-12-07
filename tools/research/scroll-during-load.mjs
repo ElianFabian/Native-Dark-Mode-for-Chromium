@@ -109,8 +109,9 @@ const collector = process.argv.includes('--compare-collector');
 const artwork = process.argv.includes('--compare-artwork');
 const bookkeeping = process.argv.includes('--compare-bookkeeping');
 const snapshot = process.argv.includes('--compare-snapshot');
-assert.ok([collector, artwork, bookkeeping, snapshot].filter(Boolean).length <= 1, 'Compare one optimization at a time.');
-const compare = collector || artwork || bookkeeping || snapshot;
+const admission = process.argv.includes('--compare-admission');
+assert.ok([collector, artwork, bookkeeping, snapshot, admission].filter(Boolean).length <= 1, 'Compare one optimization at a time.');
+const compare = collector || artwork || bookkeeping || snapshot || admission;
 const countInspections = process.argv.includes('--count-inspections');
 assert.ok(!countInspections || attribute, 'Inspection counts require --attribute.');
 const profileClassification = process.argv.includes('--profile-classification');
@@ -186,6 +187,23 @@ if (attribute || compare) {
   }`);
   }
   const wrappers = [];
+  if (admission) {
+    // null marks a first document-scan visit. A revisit still classifies and
+    // records all current inputs. Ordinary invalidation also clears the marker.
+    const lookup = 'recorded !== undefined && sampleSignature(element, getComputedStyle(element), signatureBackdrops) === recorded';
+    assert.equal(source.split(lookup).length, 3);
+    source = source.replace(lookup, lookup.replace('recorded !== undefined', 'recorded != null'));
+    const store = 'inspectSignatures.set(element, sampleSignature(element, getComputedStyle(element), signatureBackdrops));';
+    assert.equal(source.split(store).length, 2);
+    source = source.replace(store, `{
+          if (ndmUseOptimizedPath && !inspectSignatures.has(element)) {
+            chromiumTextBackdrop(element, signatureBackdrops.solid);
+            inspectSignatures.set(element, null);
+          } else {
+            ${store}
+          }
+        }`);
+  }
   if (countInspections) {
     const head = 'function inspect(element, backdrops, switchingRenderer = false) {';
     assert.equal(source.split(head).length, 2);
@@ -295,6 +313,7 @@ try {
       if (compare) await browser.inRendererWorld(page,
         function (candidate) { return ndmLoadUseCandidate(candidate); }, [variant === 'candidate']);
       const source = await page.evaluate('ndmLoadScroll.quiet()');
+      const activationStart = admission ? await readMetrics(page) : undefined;
       await browser.rule(url, policy, 'off');
       const quiet = await until(async () => {
         const current = await page.evaluate('ndmLoadScroll.quiet()');
@@ -335,10 +354,44 @@ try {
           firstPaintMismatches, work, phases});
       }
       if (compare) {
-        await until(async () => !(await browser.inRendererWorld(page,
+        const drain = () => until(async () => !(await browser.inRendererWorld(page,
           function () { return ndmLoadBusy(); }))[0].result, 'renderer queues drained');
+        await drain();
         const totalEnd = await readMetrics(page);
         row.throughDrain = Object.fromEntries(fields.map(key => [key, (totalEnd[key] - totalStart[key]) * 1000]));
+        if (admission) {
+          row.activationThroughDrain = Object.fromEntries(fields.map(key => [key, (totalEnd[key] - activationStart[key]) * 1000]));
+          // A first-visit saving can become an extra classification on the
+          // first rescan. Price two real edits on this same document.
+          row.rescans = [];
+          const readTiles = () => page.evaluate(`[0,1,298,299].map(index => {
+            const tile = document.querySelectorAll('.grid > .card > .tile')[index];
+            const rect = tile.getBoundingClientRect();
+            return [getComputedStyle(tile).backgroundColor, rect.width, rect.height];
+          })`);
+          let previous = await readTiles();
+          for (const color of ['#ddeeee', '#eedddd']) {
+            const before = await readMetrics(page);
+            await page.evaluate(`{
+              const edit = document.createElement('style');
+              edit.textContent = '.grid > .card:nth-child(odd) > .tile { background: ${color} }';
+              document.head.append(edit);
+            }`);
+            await until(async () => (await readTiles())[0][0] !== previous[0][0], 'edited tile repainted');
+            await drain();
+            const after = await readMetrics(page);
+            const paint = await readTiles();
+            for (const index of [0,2]) {
+              assert.notEqual(paint[index][0], previous[index][0]);
+              assert.deepEqual(paint[index].slice(1), previous[index].slice(1));
+            }
+            for (const index of [1,3]) assert.deepEqual(paint[index], previous[index]);
+            if (!paintReferences.has(color)) paintReferences.set(color, paint);
+            assert.deepEqual(paint, paintReferences.get(color));
+            row.rescans.push({color, paint, work:Object.fromEntries(fields.map(key => [key, (after[key] - before[key]) * 1000]))});
+            previous = paint;
+          }
+        }
       }
       console.log(JSON.stringify({variant, gestures:row.gestures.map(({kind,p95,max,firstPaintMismatches,work}) =>
         ({kind,p95,max,firstPaintMismatches,work}))}));

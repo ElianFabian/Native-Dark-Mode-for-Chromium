@@ -35,7 +35,21 @@
     track.style.cssText = 'transition: transform .26s ease; transform: translateX(-489px)';
   };
   document.querySelector('#previous').onclick = () => track.removeAttribute('style');
-  const foregroundMode = new URLSearchParams(location.search).get('foreground');
+  const params = new URLSearchParams(location.search);
+  if (params.has('handoff')) {
+    const style = document.createElement('style');
+    style.textContent = '.far-swatch{background-color:#eee}.probe-track.handoff-ink .far-swatch{background-color:#a61248}';
+    document.head.append(style);
+    track.lastElementChild.querySelector('span').className = 'far-swatch';
+    const far = document.createElement('button');
+    far.type = 'button';
+    far.id = 'far';
+    far.textContent = 'Reveal far card';
+    document.getElementById('previous').after(far);
+    document.getElementById('next').addEventListener('click', () => track.classList.add('handoff-ink'));
+    far.onclick = () => { track.style.transform = 'translateX(-1200px)'; };
+  }
+  const foregroundMode = params.get('foreground');
   if (foregroundMode === 'labels' || foregroundMode === 'ancestor') {
     const style = document.createElement('style');
     style.textContent = '.probe-track span:not([class]){color:#483567}.probe-track .ink-parent span{color:inherit}' +
@@ -60,10 +74,38 @@
         parent.append(span);
       }
       track.children[4].append(parent);
-      if (new URLSearchParams(location.search).has('ndmAncestorDisabled')) parent.setAttribute('aria-disabled','true');
+      if (params.has('ndmAncestorDisabled')) parent.setAttribute('aria-disabled','true');
       document.querySelector('#next').addEventListener('click', () => parent.setAttribute('aria-disabled','true'));
       document.querySelector('#previous').addEventListener('click', () => parent.removeAttribute('aria-disabled'));
     }
+  }
+  if (params.has('background-motion')) {
+    const style = document.createElement('style');
+    style.textContent = '.image-motion,.image-control{background-image:linear-gradient(#fff,#ddd)}' +
+      '.probe-track[style*="(-489px)"] .image-motion{background-image:linear-gradient(#80adff,#faf0e2)}' +
+      '.image-control::before{content:"";display:block;width:8px;height:8px;background-image:linear-gradient(#580,#afd)}';
+    document.head.append(style);
+    track.children[4].insertAdjacentHTML('beforeend',
+      '<span class="image-motion"></span><span class="image-animation"></span><span class="image-control"></span>');
+    const player = track.querySelector('.image-animation').animate([
+      {backgroundImage:'linear-gradient(#f4e3bf,#dd914e)'},
+      {backgroundImage:'linear-gradient(#c0e0ff,#84b7e6)'}
+    ], {duration:1000,fill:'both'});
+    // Sample the active animation at fixed timeline positions so the paint
+    // comparisons remain deterministic even in the instrumented build.
+    player.pause();
+    player.currentTime = 200;
+    document.getElementById('next').addEventListener('click', () => player.currentTime = 800);
+    document.getElementById('previous').addEventListener('click', () => player.currentTime = 200);
+  }
+  if (params.has('paint-groups')) {
+    const style = document.createElement('style');
+    style.textContent = '.edge-probe{box-sizing:border-box;width:176px;height:76px;background:white;border-radius:10px}' +
+      '.edge-probe h3{margin:0;padding:8px}.edge-probe--clipped{overflow:hidden}';
+    document.head.append(style);
+    track.children[4].insertAdjacentHTML('beforeend',
+      '<div class="edge-probe edge-probe--clipped"><h3>Clipped panel</h3></div>' +
+      '<div class="edge-probe"><h3>Open panel</h3></div>');
   }
   document.documentElement.dataset.fixtureReady = 'yes';
 </script>

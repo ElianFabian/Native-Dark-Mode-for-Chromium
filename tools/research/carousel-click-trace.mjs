@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {cp, mkdir, readFile, writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {connectTrace} from './browser-trace.mjs';
 import path from 'node:path';
 import {launchBrowser, closeBrowser, root, until} from '../../scripts/dev/diagnostics/browser.mjs';
 import {compareRendererIdentity, expectedRendererIdentity, initializerFingerprint} from '../../scripts/dev/diagnostics/identity.mjs';
@@ -11,8 +11,15 @@ import {startServer} from '../../scripts/dev/diagnostics/server.mjs';
 const live = process.argv.includes('--live');
 const detail = process.argv.includes('--detail');
 const measureStyleReads = process.argv.includes('--measure-style-reads');
-const probeMotion = process.argv.includes('--probe-motion');
-const deferFirst = process.argv.includes('--defer-first');
+const reuseForeground = process.argv.includes('--reuse-foreground');
+const verifyPredictions = process.argv.includes('--verify-predictions');
+const ancestorState = process.argv.includes('--ancestor-state');
+assert.ok(!ancestorState || reuseForeground && !live, '--ancestor-state requires a local foreground comparison.');
+const omitAncestorCheck = process.argv.includes('--omit-ancestor-check');
+assert.ok(!omitAncestorCheck || ancestorState, '--omit-ancestor-check is a local negative control.');
+assert.ok(!verifyPredictions || reuseForeground, '--verify-predictions requires --reuse-foreground.');
+const probeMotion = reuseForeground || process.argv.includes('--probe-motion');
+const deferFirst = process.argv.includes('--defer-first') || process.argv.includes('--reuse-first');
 assert.ok(!deferFirst || probeMotion, '--defer-first requires --probe-motion.');
 const auditPaint = process.argv.includes('--audit-paint');
 assert.ok(!auditPaint || (probeMotion && live), '--audit-paint requires --live --probe-motion.');
@@ -50,6 +57,7 @@ function wrap(name, label) {
     finally { ndmEnd(region); ndmOrigin = previousOrigin; }
   }`;
 }
+function instrumentAttribution() {
 const wrappers = Object.entries({
   flushViewport: 'viewport', collectVisibleSurfaces: 'collect', inspectLocal: 'local', paintVisibleSurfaces: 'full',
   paintBatch: 'idle', applyRoles: 'apply', prepareImageInkBatch: 'image-batch'
@@ -93,8 +101,8 @@ if (phases) {
   replace('              scheduleDirtySurface(node);', "              ndmRememberReason(node, 'insert');\n              scheduleDirtySurface(node);");
   const rootGuard = '      if (changedRoots && (!root.isConnected || roots.has(root.parentElement))) continue;';
   // The palette collector uses different indentation and a different output set.
-  replace('\n' + rootGuard + '\n      for (const element', '\n' + rootGuard +
-    '\n      const ndmPreviousSize = targets.size;\n      for (const element');
+  replace(rootGuard + '\n      // Newly found shadow trees', rootGuard +
+    '\n      const ndmPreviousSize = targets.size;\n      // Newly found shadow trees');
   const rootDone = '      if (!changedRoots) for (const shadow of shadowRoots) if (shadow.host.isConnected) roots.add(shadow);';
   replace(rootDone, `      if (ndmClickTrace && changedRoots && targets.size > ndmPreviousSize) {
         const reasons = ndmReasons.get(root);
@@ -420,73 +428,92 @@ replace('  requestPreset();', `
   };
   ${wrappers.join('\n')}
   requestPreset();`);
+}
+
+// This function is installed inside the isolated copy of the renderer.
+// Only the candidate builds records. Timing includes that work on every miss.
+function installForegroundProbe(verify, omitAncestorCheck) {
+  let enabled = false;
+  let records = new WeakMap();
+  let counts;
+  let checks;
+  function count(name) {
+    if (counts) (counts[name] ??= []).push([performance.now(), 1]);
+  }
+  function ownMatches(a, b) {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(key => a[key] === b[key]);
+  }
+  function classify(element, backdrops, switching) {
+    if (!enabled) return chromiumColors(element, backdrops, switching);
+    const start = verify && counts ? performance.now() : undefined;
+    if (switching || sheet.disabled || element.childElementCount || !element.matches('span,div,p,li') ||
+        element.getRootNode() !== document || !element.firstChild) {
+      records.delete(element);
+      return chromiumColors(element, backdrops, switching);
+    }
+    const previous = records.get(element);
+    const own = authoredPaint.get(element);
+    const style = getComputedStyle(element);
+    if (!own || style.transitionDuration !== '0s' || style.transitionDelay !== '0s' ||
+        hasImageBackdrop(element, style, backdrops.images, backdrops.solid) || labelImages.has(element)) {
+      records.delete(element);
+      return chromiumColors(element, backdrops, switching);
+    }
+    const disabled = !omitAncestorCheck && Boolean(element.closest(':disabled,[aria-disabled="true"]'));
+    if (previous && previous.disabled === disabled && elementColorRules.get(element)?.key === previous.key && ownMatches(previous.own, own)) {
+      const signature = sampleSignature(element, style, backdrops);
+      if (previous.signature === signature) {
+        count('reuse');
+        if (start !== undefined) checks.push([start, performance.now()]);
+        if (!verify) return previous.paint;
+        const actual = chromiumColors(element, backdrops, switching);
+        if (!actual || actual.transition || actual.pseudoStyles.length || actual.declarations !== previous.paint.declarations) count('falseMatch');
+        return actual;
+      }
+    }
+    const paint = chromiumColors(element, backdrops, switching);
+    if (paint && !paint.transition && !paint.pseudoStyles.length && /^color:[^;]+;$/.test(paint.declarations)) {
+      records.set(element, {own, paint, disabled, key:paint.declarations + '\n\n[]', signature:sampleSignature(element, style, backdrops)});
+      count('recorded');
+    } else records.delete(element);
+    return paint;
+  }
+  globalThis.__ndmClickTrace = {
+    configure(policy) { enabled = policy === 'reuse'; records = new WeakMap(); },
+    start() { counts = {}; checks = []; },
+    stop() {
+      const result = {counts, details:{admittedCheck:checks}, visits:[], styleFields:[]};
+      counts = undefined;
+      return result;
+    },
+    busy() {
+      return {preset:preset ?? null, pending:pending.size, scanning:Boolean(elements), viewport:viewportFrame !== undefined,
+        dirty:dirtySurfaces.size, idle:idleBatch !== undefined, hover:hoverFrame !== undefined,
+        full:chromiumRefreshTimer !== undefined || deferredRefreshTimer !== undefined};
+    }
+  };
+  return classify;
+}
+if (reuseForeground) {
+  const dispatch = "return preset === 'chromium' ? chromiumColors(element, backdrops, switchingRenderer) :";
+  replace(dispatch, dispatch.replace('chromiumColors(', 'ndmClassify('));
+  replace('  requestPreset();', '  const ndmClassify = (' + installForegroundProbe.toString() + ')(' +
+    [verifyPredictions,omitAncestorCheck].join(',') + ');\n  requestPreset();');
+} else instrumentAttribution();
 new Function(source);
 await writeFile(renderer, source);
 const expected = await expectedRendererIdentity();
 expected.initialized.renderer = initializerFingerprint(source, 'nativeDarkModeWebsiteTheme');
 async function probeFingerprint() {
-  return createHash('sha256').update(await readFile(new URL(import.meta.url))).digest('hex');
+  return createHash('sha256').update(await readFile(new URL(import.meta.url))).update(await readFile(new URL('./browser-trace.mjs', import.meta.url))).digest('hex');
 }
 const report = {status: 'running', scope: live ? 'anonymous settled storefront' : probeMotion ?
   'synthetic inline motion and descendant paint' : 'synthetic multicolumn carousel',
-  detail, phases, probeMotion, deferFirst, auditPaint, compareSource, measureStyleReads, sourceSeals: await sourceHashes(),
+  detail, phases:phases && !reuseForeground, probeMotion, deferFirst, auditPaint, compareSource, measureStyleReads,
+  reuseForeground, verifyPredictions, ancestorState, omitAncestorCheck, sourceSeals: await sourceHashes(),
   probeSha256: await probeFingerprint(), actions: []};
 
-async function connectTrace(browser) {
-  const [port, endpoint] = (await readFile(path.join(tmpdir(), browser.isolation.profileId, 'DevToolsActivePort'), 'utf8')).trim().split(/\r?\n/);
-  const socket = new WebSocket('ws://127.0.0.1:' + port + endpoint);
-  await new Promise((resolve,reject) => {
-    socket.addEventListener('open', resolve, {once: true});
-    socket.addEventListener('error', reject, {once: true});
-  });
-  let nextId = 0, completion;
-  const pending = new Map();
-  socket.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.method === 'Tracing.tracingComplete') completion = message.params;
-    const handler = pending.get(message.id);
-    if (!handler) return;
-    pending.delete(message.id);
-    clearTimeout(handler.timer);
-    if (message.error) handler.reject(Error(JSON.stringify(message.error)));
-    else handler.resolve(message.result);
-  });
-  function send(method, params = {}) {
-    return new Promise((resolve,reject) => {
-      const id = ++nextId;
-      const timer = setTimeout(() => { pending.delete(id); reject(Error('Trace timeout: ' + method)); }, 15000);
-      pending.set(id, {resolve,reject,timer});
-      socket.send(JSON.stringify({id,method,params}));
-    });
-  }
-  return {
-    close() { socket.close(); },
-    async start() {
-      completion = undefined;
-      await send('Tracing.start', {categories: 'devtools.timeline,blink.user_timing', transferMode: 'ReturnAsStream'});
-    },
-    async stop() {
-      await send('Tracing.end');
-      await until(() => completion, 'trace stream complete');
-      assert.ok(completion.stream && !completion.dataLossOccurred);
-      let bytes = 0;
-      const parts = [];
-      try {
-        for (;;) {
-          const part = await send('IO.read', {handle: completion.stream, size: 1048576});
-          const data = Buffer.from(part.data, part.base64Encoded ? 'base64' : 'utf8');
-          parts.push(data);
-          bytes += data.length;
-          assert.ok(bytes < 48 * 1024 * 1024, 'Trace exceeds 48 MiB');
-          if (part.eof) break;
-        }
-      } finally {
-        await send('IO.close', {handle: completion.stream});
-      }
-      return JSON.parse(Buffer.concat(parts).toString()).traceEvents;
-    }
-  };
-}
 
 function installLocalCarousel(challengeColor, generatedFrame) {
   const template = document.querySelector('.cards');
@@ -527,12 +554,22 @@ function installLocalCarousel(challengeColor, generatedFrame) {
     card: track.firstElementChild, cards: track.childElementCount};
 }
 
-function findLocalMotionCarousel() {
+function findLocalMotionCarousel(foreground = false) {
   const track = document.querySelector('.probe-track');
   const swatches = [...track.querySelectorAll('.motion-dependent,.motion-control')];
+  let readForeground = () => [];
+  if (foreground) {
+    const card = track.children[4];
+    const label = card.querySelector('.ink-parent span'), frame = card.querySelector('.ink-frame'),
+      control = card.querySelector('.ink-control');
+    const stateLabels = [...card.querySelectorAll('#ink-state span')];
+    readForeground = () => [getComputedStyle(label).color, getComputedStyle(frame,'::before').borderRightColor,
+      getComputedStyle(control).color, label.getBoundingClientRect().width, frame.getBoundingClientRect().height,
+      ...stateLabels.map(span => getComputedStyle(span).color)];
+  }
   return {container: track.closest('section'), control: [document.querySelector('#next'), document.querySelector('#previous')],
     viewport: track.parentElement, card: track.firstElementChild, cards: track.childElementCount,
-    readPaint: () => swatches.map(element => getComputedStyle(element).backgroundColor)};
+    readPaint: () => [...swatches.map(element => getComputedStyle(element).backgroundColor), ...readForeground()]};
 }
 
 function makeLivePaintAudit(target) {
@@ -559,7 +596,7 @@ function makeLivePaintAudit(target) {
     summary() {
       return [0,1].map(direction => {
         const rows = trials.filter(trial => trial.direction === direction && trial.policy !== 'source');
-        const current = rows.filter(trial => trial.policy === 'current'), defer = rows.filter(trial => trial.policy === 'defer');
+        const current = rows.filter(trial => trial.policy === 'current'), defer = rows.filter(trial => trial.policy !== 'current');
         if (current.length !== 2 || defer.length !== 2) throw Error('Incomplete paint audit');
         let overlapping = 0;
         const result = Object.fromEntries(properties.map(p => [p, {stable: 0, different: 0, converged: 0}]));
@@ -741,7 +778,8 @@ try {
   page = await browser.open('about:blank');
   await page.send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await page.send('Page.bringToFront');
-  const fixture = probeMotion ? 'inline-motion-dependency.html' : 'large-image-label.html';
+  const fixture = reuseForeground ? 'inline-motion-dependency.html?foreground=' + (ancestorState ? 'ancestor' : 'labels') :
+    probeMotion ? 'inline-motion-dependency.html' : 'large-image-label.html';
   const url = live ? 'https://www.amazon.es/?language=es_ES' : server.base + '/fixtures/diagnostics/' + fixture;
   await browser.rule(url,compareSource ? 'source' : 'chromium');
   await page.send('Page.navigate',{url});
@@ -751,7 +789,7 @@ try {
     await until(() => page.evaluate("document.documentElement.dataset.fixtureReady==='yes'"), 'local source ready');
   }
   const locator = live ? findLiveCarousel : probeMotion ? findLocalMotionCarousel : installLocalCarousel;
-  const locate = challengeColor || generatedFrame ?
+  const locate = reuseForeground && !live ? '() => (' + locator.toString() + ')(true)' : challengeColor || generatedFrame ?
     '() => (' + locator.toString() + ')(' + challengeColor + ', ' + generatedFrame + ')' : locator.toString();
   report.challengeColor = challengeColor;
   report.generatedFrame = generatedFrame;
@@ -763,8 +801,9 @@ try {
   assert.ok(report.workload?.cards >= 10);
   if (!live) await page.evaluate('Promise.all([...document.images].map(image=>image.decode())).then(()=>true)');
   trace = await connectTrace(browser);
-  const blocks = probeMotion ? (deferFirst ? ['defer','current','current','defer'] :
-    ['current','defer','defer','current']) : ['current'];
+  const other = reuseForeground ? 'reuse' : 'defer';
+  const blocks = probeMotion ? (deferFirst ? [other,'current','current',other] :
+    ['current',other,other,'current']) : ['current'];
   if (compareSource) blocks.unshift('source');
   for (const [block,policy] of blocks.entries()) {
     const preset = policy === 'source' ? null : 'chromium';
@@ -772,6 +811,7 @@ try {
       await browser.rule(url,'source');
       await settle(null);
     }
+    if (reuseForeground) await inRenderer('configure', policy);
     if (preset && (compareSource || probeMotion)) await browser.rule(url,preset,'off');
     await settle(preset);
     const structure = await page.evaluate('ndmClickInput.structure()');
@@ -823,21 +863,39 @@ try {
     assert.notEqual(byDirection[0][0], byDirection[1][0], 'The dependent swatch must respond to track motion.');
     assert.equal(byDirection[0][1], byDirection[1][1], 'The neighboring control must hold its paint.');
     report.preservation = {};
-    for (const policy of ['source','current','defer']) {
+    for (const policy of ['source','current',other]) {
       const trials = rows.filter(row => row.policy === policy);
       let firstMotionMismatches = 0;
       for (const row of trials) {
-        const expected = policy === 'source' ? [row.direction ? 'rgb(238, 238, 238)' : 'rgb(166, 18, 72)', 'rgb(238, 238, 238)'] :
+        const expected = policy === 'source' ? [row.direction ? 'rgb(238, 238, 238)' : 'rgb(166, 18, 72)', 'rgb(238, 238, 238)',
+          ...rows.find(r => r.policy === 'source' && r.direction === row.direction).settledPaint.slice(2)] :
           byDirection[row.direction];
         assert.deepEqual(row.settledPaint, expected, policy + ' settled paint');
         assert.equal(row.input.firstMotionPaint[1], expected[1], policy + ' control at first motion');
         if (row.input.firstMotionPaint[0] !== expected[0]) firstMotionMismatches++;
+        if (reuseForeground) assert.deepEqual(row.input.firstMotionPaint, expected, policy + ' first-motion paint and geometry');
       }
       report.preservation[policy] = {clicks: trials.length, firstMotionMismatches};
       if (policy !== 'defer') assert.equal(firstMotionMismatches, 0, policy + ' first-motion paint');
     }
+    if (reuseForeground) {
+      for (const index of [2,3]) assert.notEqual(byDirection[0][index], byDirection[1][index], 'Trigger must change inherited ink and generated border');
+      assert.deepEqual(byDirection[0].slice(4,7), byDirection[1].slice(4,7), 'Control and dimensions');
+      if (ancestorState) assert.notDeepEqual(byDirection[0].slice(7), byDirection[1].slice(7), 'Ancestor state must exercise contextual ink repair');
+    }
   }
   if (auditPaint) report.paintAudit = await page.evaluate('ndmClickInput.summarizeAudit()');
+  if (reuseForeground) {
+    const trials = report.actions.filter(row => row.policy === 'reuse');
+    report.reuseChecks = {admitted:trials.reduce((n,row) => n + (row.counts.reuse ?? 0),0),
+      falseMatches:verifyPredictions ? trials.reduce((n,row) => n + (row.counts.falseMatch ?? 0),0) : null};
+    assert.ok(report.reuseChecks.admitted > 0, 'The foreground candidate must exercise reuse before motion.');
+    if (verifyPredictions) assert.equal(report.reuseChecks.falseMatches, 0, 'Foreground prediction differs from full classification.');
+    for (const direction of report.paintAudit ?? []) {
+      assert.ok(direction.properties.color.stable > 0, 'No repeatable first-motion foreground samples.');
+      for (const property of Object.values(direction.properties)) assert.equal(property.different, 0, 'First-motion paint differs across policies.');
+    }
+  }
   if (generatedFrame) {
     const forward = report.actions.filter(action => action.preset === 'chromium' && action.direction === 0);
     assert.equal(forward.length, 2);
