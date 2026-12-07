@@ -6,7 +6,7 @@
 
 Usa el modo oscuro integrado en Chromium en las webs y secciones que elijas. Guarda una regla una vez y la extensión la aplicará cuando vuelvas.
 
-La **versión 0.17.0** amplía **Atenuar contenido multimedia** a los vídeos, simplifica el panel y mejora el contraste de iconos y controles pequeños. Nativo simulado ahora atenúa automáticamente los fondos intensos. [Notas de la versión en inglés](docs/RELEASE-0.17.0.md)
+La **versión 0.17.1** mejora el contraste en la barra de Gmail y en la cabecera y los avisos del blog de Kotlin al usar un tema personalizado. [Notas de la versión en inglés](docs/RELEASE-0.17.1.md)
 
 Este proyecto se desarrolló con la ayuda de IA mediante OpenAI Codex.
 

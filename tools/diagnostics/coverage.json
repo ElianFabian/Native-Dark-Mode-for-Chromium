@@ -21,6 +21,20 @@
     "evidence": "DevTools identifies the nested overflow leaf and the dropdown's centered, non-repeating 20px CSS background beside a checkbox. The local cases combine these structures with public Gmail artwork and a modeled backing. Exact live opacity, resource variants and original-page confirmation remain pending."
   },
   {
+    "id": "mail-mark-all-read-icon",
+    "symptom": "The envelope next to Mark all as read stays dim in the mail toolbar overflow menu",
+    "status": "partial",
+    "cases": ["mail-mark-all-read-icon"],
+    "evidence": "Reporter DevTools shows the original centered 20px non-repeating PNG, a transparent empty leaf, transparent wrapper and menu item, and no painted generated layer. The fixture retains the exact icon with CORS delivery and models the dark menu backdrop. Disabled and decorative copies are separate preservation controls. The signed-in menu remains unverified."
+  },
+  {
+    "id": "mail-scroll-toolbar",
+    "symptom": "The mail toolbar backing becomes light after scrolling",
+    "status": "partial",
+    "cases": ["mail-scroll-toolbar"],
+    "evidence": "Reporter DevTools identifies the scrolled toolbar as sticky with a #444 host background and a negative-z-index absolute white ::after at .8 alpha and 1720×48px. The fixture retains those computed facts. The scroll trigger and surrounding layout are modeled. The signed-in page remains unverified."
+  },
+  {
     "id": "mail-navigation-and-footer-contrast",
     "symptom": "Mail navigation arrows and footer text stay dim",
     "status": "partial",

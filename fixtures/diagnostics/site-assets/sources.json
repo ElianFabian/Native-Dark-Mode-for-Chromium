@@ -16,6 +16,14 @@
     "retrieved": "2026-12-07"
   },
   {
+    "file": "mail-drafts.png",
+    "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/1x/drafts_baseline_nv700_20dp.png",
+    "bytes": 296,
+    "sha256": "2b15bccbc3b396be5b834bc55a021c726e8b0dbfe489c84eaebb29d919d71242",
+    "provenance": "Original public Gmail 20px envelope PNG from the reporter's computed background-image for Mark all as read. Gmail origin is allowed by the CDN CORS response.",
+    "retrieved": "2026-12-07"
+  },
+  {
     "file": "mail-overflow.png",
     "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/2x/more_vert_baseline_nv700_20dp.png",
     "bytes": 159,

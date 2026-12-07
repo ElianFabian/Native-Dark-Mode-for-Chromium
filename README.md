@@ -6,7 +6,7 @@
 
 Use Chromium's built-in dark mode on the websites and sections you choose. Save a rule once and the extension applies it when you return.
 
-**Version 0.17.0** adds video support to **Dim media**, simplifies the popup, and improves the contrast of small website icons and controls. Simulated Native now tones down intense backgrounds automatically. [Release notes](docs/RELEASE-0.17.0.md)
+**Version 0.17.1** improves contrast in Gmail's message toolbar and in the Kotlin Blog header and warning boxes when using a custom theme. [Release notes](docs/RELEASE-0.17.1.md)
 
 This project was built with AI assistance using OpenAI Codex.
 

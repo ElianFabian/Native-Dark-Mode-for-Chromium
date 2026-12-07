@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Gmail Mark all as read · compact background icon</title>
+<style>
+  body { margin: 32px; background: #191c24; color: #f6f7fb; font: 16px system-ui; }
+  .menu { width: 272px; padding: 12px 20px; background: #121212; }
+  details:not([open]) .menu { display: none; }
+  [role="menuitem"] { padding: 6px 0; }
+  [role="menuitem"]:focus-visible { outline: 2px solid #879dff; }
+  .action { display: flex; align-items: center; gap: 12px; width: 160px; height: 20px; }
+  .glyph { flex: 0 0 20px; height: 20px; background: center / 20px auto no-repeat; }
+</style>
+<details>
+  <summary>Toolbar options</summary>
+  <div class="menu" role="menu" aria-label="Modeled toolbar options">
+    <div role="menuitem" tabindex="0">
+      <div class="action">
+        <div id="envelope" class="glyph tQ7uhd sVHnob J-N-JX" style="user-select: none;"></div>
+        <span>Mark all as read</span>
+      </div>
+    </div>
+    <div role="menuitem" aria-disabled="true">
+      <div class="action"><div id="disabled" class="glyph"></div><span>Unavailable</span></div>
+    </div>
+    <div class="action"><div id="decoration" class="glyph"></div><span>Decorative sample</span></div>
+  </div>
+</details>
+<script>
+  const icon = new URL('/cors/diagnostics/site-assets/mail-drafts.png', location.href);
+  icon.hostname = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  for (const element of document.querySelectorAll('.glyph')) element.style.backgroundImage = `url("${icon}")`;
+</script>
+</html>

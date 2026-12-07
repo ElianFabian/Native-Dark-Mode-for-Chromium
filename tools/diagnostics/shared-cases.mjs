@@ -285,6 +285,8 @@ export const sharedCaseUnits = [
   { id: 'docs-copy-menu-sprite', groups: ['icons', 'states'], includes: ['docs-copy-menu-sprite'] },
   { id: 'mail-row-selection-icons', groups: ['icons', 'states'], includes: ['mail-row-selection-icons'] },
   { id: 'mail-navigation-icons', groups: ['icons', 'states'], includes: ['mail-navigation-icons'] },
+  { id: 'mail-scroll-toolbar', groups: ['surfaces', 'states'], includes: ['mail-scroll-toolbar'] },
+  { id: 'mail-mark-all-read-icon', groups: ['icons', 'states'], includes: ['mail-mark-all-read-icon'] },
   { id: 'mail-footer-contrast', groups: ['surfaces', 'images'], includes: ['mail-footer-contrast'] },
   { id: 'android-header-contrast', groups: ['icons', 'images'], includes: ['android-header-contrast'] },
   { id: 'fixed-artwork-hero', groups: ['images', 'surfaces'], includes: ['fixed-artwork-hero'] },

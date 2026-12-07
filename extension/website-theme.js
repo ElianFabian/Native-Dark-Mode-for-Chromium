@@ -1652,9 +1652,12 @@
     if (width > 48 && !hiddenLinkText) return '';
     if (!backdrop || luminance(backdrop) >= .18 || style.filter !== 'none' || (!glyphContext && style.opacity !== '1') ||
         style.mixBlendMode !== 'normal' || chromiumSrgb(style.backgroundColor)?.[3] !== 0 ||
-        style.maskImage !== 'none' || !(glyphContext || element.closest(interactive) || (pseudo && rowToolbarGlyphHost(element)) ||
-          overlayActivationFrame(element)) || (glyphContext !== 'button' && element.closest(':disabled,[aria-disabled="true"]')) ||
+        style.maskImage !== 'none' || (glyphContext !== 'button' && element.closest(':disabled,[aria-disabled="true"]')) ||
         element.matches('[role="img"]')) return '';
+    const menuGlyph = !pseudo && !glyphContext && width <= 32 && height <= 32 &&
+      style.backgroundRepeat === 'no-repeat' && compactMenuBackgroundGlyph(element);
+    if (!(glyphContext || menuGlyph || element.closest(interactive) || (pseudo && rowToolbarGlyphHost(element)) ||
+        overlayActivationFrame(element))) return '';
     const artwork = element.closest('[id*="logo" i],[class*="logo" i],[id*="avatar" i],[class*="avatar" i]');
     // A shared branding wrapper can contain a separate navigation landmark.
     // Protect named artwork inside that landmark and verify the link's crop as usual.
@@ -1694,8 +1697,17 @@
       }).catch(() => { entry.done = true; entry.users.clear(); }).finally(finishCompactBackground);
     }
     if (!entry.done) { entry.users.add(element); return ''; }
-    if (glyphContext && entry.ink && Math.max(...entry.ink.slice(0,3)) - Math.min(...entry.ink.slice(0,3)) > 24) return '';
+    if ((glyphContext || menuGlyph) && entry.ink &&
+        Math.max(...entry.ink.slice(0,3)) - Math.min(...entry.ink.slice(0,3)) > 24) return '';
     return glyphContrastFilter(entry.ink,backdrop);
+  }
+
+  function compactMenuBackgroundGlyph(element) {
+    if (!element.matches('div:empty,span:empty')) return false;
+    const parent = element.parentElement;
+    const menuItem = parent?.matches('[role="menuitem"]') ? parent : parent?.parentElement;
+    return menuItem?.matches('[role="menuitem"]') &&
+      Boolean(menuItem.getAttribute('aria-label')?.trim() || menuItem.textContent.trim());
   }
 
   function glyphContrastFilter(ink, backdrop) {
@@ -2230,11 +2242,20 @@
         paint.push([pseudo, 'background-color: inherit !important;']);
         continue;
       }
-      if (layer.content !== '""' || layer.position !== 'absolute' || !(Number(layer.zIndex) < 0) ||
-          parseFloat(layer.width) < 96 || parseFloat(layer.height) < 48 ||
+      if (layer.content !== '""' || layer.position !== 'absolute' || !(Number(layer.zIndex) < 0)) continue;
+      const width = parseFloat(layer.width), height = parseFloat(layer.height);
+      if (width < 96 || height < 48 ||
           layer.backgroundImage !== 'none' || layer.maskImage !== 'none') continue;
       const ink = chromiumSrgb(layer.backgroundColor);
-      if (ink?.[3] !== 1 || Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) > 36) continue;
+      if (!ink || Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) > 36) continue;
+      if (ink[3] !== 1) {
+        // A sticky surface can reveal a translucent backing when it sticks.
+        // Limit the conversion to a bright layer spanning the host's height.
+        if (style.position !== 'sticky' || ink[3] < .7 || luminance(ink) < .8 ||
+            layer.opacity !== '1' || layer.filter !== 'none' || layer.backdropFilter !== 'none' ||
+            layer.mixBlendMode !== 'normal' || width < element.clientWidth - 1 ||
+            Math.abs(height - element.clientHeight) > 2) continue;
+      }
       const fill = chromiumColor(ink, 'background');
       if (fill) paint.push([pseudo, `background-color: ${rgba(fill)} !important;`]);
     }

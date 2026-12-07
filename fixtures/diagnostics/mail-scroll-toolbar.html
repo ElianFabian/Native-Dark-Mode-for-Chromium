@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Gmail message toolbar · bright backing during scroll</title>
+<style>
+  body { margin: 0; background: #191c24; color: #f6f7fb; font: 16px system-ui; }
+  main { height: 320px; overflow: auto; scrollbar-width: none; }
+  .bar, .comparison { position: sticky; z-index: 3; top: 0; display: flex;
+    box-sizing: content-box; height: 48px; margin-right: 32px; background: #444;
+    box-shadow: 0 3px 2px -2px rgb(0 0 0 / .1); }
+  .bar::before, .bar::after, .comparison::after {
+    content: ""; position: absolute; inset: 0 -32px 0 0;
+  }
+  .bar::before { box-shadow: inset 0 -1px 0 transparent; pointer-events: none; }
+  .bar::after, .comparison::after { z-index: -1; }
+  .scrolled::after, .comparison::after { background: rgb(255 255 255 / .8); }
+  .comparison { position: relative; }
+  .actions { display: flex; align-items: center; padding-inline: 8px; }
+  button { color: inherit; background: transparent; border: 0; }
+  .rows { height: 740px; background: #17191f; }
+</style>
+<main>
+  <div id="toolbar" class="bar D E G-atb" gh="tm">
+    <div class="actions nH aqK">
+      <button type="button" aria-label="Select messages">□</button>
+      <button type="button" aria-label="Refresh">↻</button>
+      <button type="button" aria-label="More options">⋮</button>
+    </div>
+    <div class="LQDzGc"></div>
+    <div class="ciwp4" style="display: none;"></div>
+    <div class="r0yTaf"></div>
+  </div>
+  <div class="rows"></div>
+</main>
+<div id="comparison" class="comparison"><div>Non-sticky control</div><div></div></div>
+<script>
+  (() => {
+    const scroller = document.querySelector('main');
+    const bar = document.getElementById('toolbar');
+    scroller.addEventListener('scroll', () => bar.classList.toggle('scrolled', scroller.scrollTop > 0),
+      {passive: true});
+    document.documentElement.dataset.fixtureReady = 'yes';
+  })();
+</script>
+</html>

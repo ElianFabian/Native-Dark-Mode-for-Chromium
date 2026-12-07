@@ -1615,6 +1615,132 @@ try {
     await revealRow();
     assert.deepEqual(await sourcePaint(read,'restored pager icons'),original);
   });
+
+  await runCase('mail-scroll-toolbar', async () => {
+    const url = server.base + '/fixtures/diagnostics/mail-scroll-toolbar.html';
+    await page.send('Emulation.setDeviceMetricsOverride',{width:1720,height:600,deviceScaleFactor:1,mobile:false});
+    try {
+      await browser.rule(url,'source');
+      await page.send('Page.navigate',{url});
+      await until(()=>page.evaluate("document.documentElement.dataset.fixtureReady==='yes' && location.pathname.endsWith('/mail-scroll-toolbar.html')"),
+        'mail scroll toolbar fixture');
+      const read = () => page.evaluate(`(() => {
+        const toolbar = document.getElementById('toolbar');
+        const layer = getComputedStyle(toolbar,'::after');
+        return {scrolled:toolbar.classList.contains('scrolled'), hostWidth:toolbar.clientWidth,
+          hostHeight:toolbar.clientHeight, layerWidth:layer.width, layerHeight:layer.height,
+          position:layer.position, zIndex:layer.zIndex, opacity:layer.opacity, fill:layer.backgroundColor,
+          control:getComputedStyle(document.getElementById('comparison'),'::after').backgroundColor};
+      })()`);
+      const scroll = async top => {
+        await page.evaluate(`document.querySelector('main').scrollTop = ${top}`);
+        await until(async ()=>(await read()).scrolled===Boolean(top),'toolbar scroll state');
+      };
+      const pixel = async () => {
+        const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+        const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+        const offset = (24*width+400)*4;
+        return [...pixels.subarray(offset,offset+3)];
+      };
+      await scroll(120);
+      const source = await sourcePaint(read,'original scrolled toolbar');
+      const white = 'rgba(255, 255, 255, 0.8)';
+      assert.deepEqual(source,{scrolled:true,hostWidth:1688,hostHeight:48,layerWidth:'1720px',
+        layerHeight:'48px',position:'absolute',zIndex:'-1',opacity:'1',fill:white,control:white});
+      const originalPixel = await pixel();
+      assert.ok(originalPixel.every(channel=>channel>=210),JSON.stringify(originalPixel));
+      for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+        await scroll(0);
+        await browser.rule(url,theme,level);
+        await scroll(120);
+        const scrolled = await settled(read,f=>f.scrolled && f.fill!==white,`${theme}/${level} scrolled toolbar backing`);
+        assert.deepEqual({...scrolled,fill:white},source);
+        const ink = color(scrolled.fill);
+        assert.equal(ink[3],.8);
+        assert.ok(ink.slice(0,3).every(channel=>channel<100));
+        const themedPixel = await pixel();
+        assert.ok(themedPixel.every(channel=>channel<100),JSON.stringify(themedPixel));
+        await scroll(0);
+        await settled(read,f=>!f.scrolled && f.fill==='rgba(0, 0, 0, 0)','clear toolbar backing at rest');
+        await scroll(120);
+        assert.deepEqual(await settled(read,f=>f.fill===scrolled.fill,'repeated toolbar scroll'),scrolled);
+        results.push({case:'mail-scroll-toolbar',theme,level,originalPixel,themedPixel,passed:true});
+      }
+      await browser.rule(url,'source');
+      assert.deepEqual(await sourcePaint(read,'restored toolbar backing'),source);
+    } finally {
+      await page.send('Emulation.setDeviceMetricsOverride',{width:1000,height:1000,deviceScaleFactor:1,mobile:false});
+    }
+  });
+
+  await runCase('mail-mark-all-read-icon', async () => {
+    const url = server.base + '/fixtures/diagnostics/mail-mark-all-read-icon.html';
+    await browser.rule(url, 'source');
+    await page.send('Page.navigate', {url});
+    const ids = ['envelope', 'disabled', 'decoration'];
+    const read = () => page.evaluate(`(() => Object.fromEntries(${JSON.stringify(ids)}.map(id=>{
+      const element = document.getElementById(id);
+      const style = getComputedStyle(element);
+      const {x,y,width,height} = element.getBoundingClientRect();
+      return [id,{box:[x,y,width,height],filter:style.filter,opacity:style.opacity,
+        image:style.backgroundImage,size:style.backgroundSize,position:style.backgroundPosition,
+        repeat:style.backgroundRepeat,backing:style.backgroundColor}];
+    })))()`);
+    const setOpen = async open => {
+      await page.evaluate(`document.querySelector('details').open = ${open}`);
+      await until(async ()=>(await read()).envelope.box[2]===(open?20:0), 'overflow menu opening state');
+    };
+    const pixelContrast = async facts => {
+      const {data} = await page.send('Page.captureScreenshot',{format:'png'});
+      const {pixels,width} = decodeScreenshotPng(Buffer.from(data,'base64'));
+      const at = (col,row) => [...pixels.subarray((row*width+col)*4,(row*width+col)*4+3),1];
+      return ids.map(id=>{
+        const [x,y,w,h] = facts[id].box.map(Math.floor);
+        const backing = at(x,y);
+        let peak = 1;
+        for (let dy=0;dy<h;dy++) for (let dx=0;dx<w;dx++) peak = Math.max(peak,contrast(at(x+dx,y+dy),backing));
+        return peak;
+      });
+    };
+    await setOpen(true);
+    await page.evaluate(`(async () => {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.src = getComputedStyle(document.getElementById('envelope')).backgroundImage.slice(5,-2);
+      await image.decode();
+      if (image.naturalWidth!==20 || image.naturalHeight!==20) throw Error('Wrong source envelope dimensions');
+    })()`);
+    const original = await sourcePaint(read,'original menu backgrounds');
+    assert.deepEqual(original.envelope.box.slice(2),[20,20]);
+    assert.equal(original.envelope.size,'20px auto');
+    assert.equal(original.envelope.position,'50% 50%');
+    assert.equal(original.envelope.repeat,'no-repeat');
+    assert.equal(original.envelope.opacity,'1');
+    assert.equal(original.envelope.backing,'rgba(0, 0, 0, 0)');
+    assert.ok(original.envelope.image.includes('mail-drafts.png'));
+    const sourceRatios = await pixelContrast(original);
+    assert.ok(sourceRatios.every(ratio=>ratio>1.3 && ratio<2.5),JSON.stringify(sourceRatios));
+    const adapted = facts => facts.envelope.filter!=='none';
+    for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+      await setOpen(false);
+      await browser.rule(url,theme,level);
+      await setOpen(true);
+      const facts = await settled(read,adapted,`${theme}/${level} enabled menu envelope`);
+      assert.deepEqual({...facts.envelope,filter:'none'},original.envelope);
+      for (const id of ['disabled','decoration']) assert.deepEqual(facts[id],original[id]);
+      const [enabled, disabled, decoration] = await pixelContrast(facts);
+      assert.ok(enabled>=4.5 && disabled<2.5 && decoration<2.5,JSON.stringify({theme,level,enabled,disabled,decoration}));
+      const [x,y] = facts.envelope.box;
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+10,y:y+10});
+      await page.evaluate("document.getElementById('envelope').closest('[role=menuitem]').focus()");
+      assert.deepEqual(await settled(read,adapted,'hovered and focused envelope'),facts);
+      await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:900,y:0});
+      await page.evaluate('document.activeElement.blur()');
+      results.push({case:'mail-mark-all-read-icon',theme,level,enabled,disabled,decoration,passed:true});
+    }
+    await browser.rule(url,'source');
+    assert.deepEqual(await sourcePaint(read,'restored menu backgrounds'),original);
+  });
   await runCase('mail-footer-contrast', async () => {
     const url = server.base + '/fixtures/diagnostics/mail-footer-contrast.html';
     await browser.rule(url, 'source');
