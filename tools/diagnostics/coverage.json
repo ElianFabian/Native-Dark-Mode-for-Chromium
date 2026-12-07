@@ -1,5 +1,12 @@
 [
   {
+    "id": "kotlin-blog-generated-paint",
+    "symptom": "The menu leaves white gutters, the Kotlin wordmark lettering stays black and the warning glyph is hard to see.",
+    "status": "partial",
+    "cases": ["kotlin-blog-header"],
+    "evidence": "Reduced desktop fixture retains the article's inherited border-box sizing and reproduces both white gutters before repair. The original same-origin SVG and private-use icon font are pinned. The browser checks both sizing modes, a different gutter fill, a nonempty generated box, an unlinked image and ordinary generated lettering. Isolated live navigation did not expose the reported article DOM."
+  },
+  {
     "id": "mail-sidebar-label-icons",
     "symptom": "The mail sidebar tag icons stay dark next to readable labels",
     "status": "partial",

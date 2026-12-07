@@ -93,6 +93,104 @@ try {
     await until(() => page.evaluate("document.documentElement.dataset.fixtureReady==='yes'"), 'fixture ' + group);
     await page.evaluate('Promise.all([...document.images].map(i=>i.decode()))'); return url;
   }
+  await runCase('kotlin-blog-header', async () => {
+    const url = server.base + '/fixtures/diagnostics/kotlin-blog-header.html';
+    const viewport = {width:1920,height:1000,deviceScaleFactor:1,mobile:false};
+    await page.send('Emulation.setDeviceMetricsOverride', viewport);
+    try {
+      await browser.rule(url, 'source');
+      await page.send('Page.navigate', {url});
+      await until(() => page.evaluate("document.documentElement.dataset.fixtureReady==='yes'"), 'Kotlin header assets decoded');
+      const read = () => page.evaluate(`(() => {
+        const layer = (node, pseudo) => {
+          const style = getComputedStyle(node, pseudo);
+          return {fill:style.backgroundColor, ink:style.webkitTextFillColor, content:style.content, font:style.fontFamily,
+            box:[style.width,style.height,style.left,style.top,style.paddingLeft,style.paddingRight,style.boxSizing]};
+        };
+        return Object.fromEntries([...document.querySelectorAll('[id]')].map(node => {
+          const box = node.getBoundingClientRect();
+          return [node.id,{rect:[box.x,box.y,box.width,box.height],src:node.currentSrc,
+            alt:node.alt,main:layer(node),before:layer(node,'::before'),after:layer(node,'::after')}];
+        }));
+      })()`);
+      const capture = async () => decodeScreenshotPng(Buffer.from((await page.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+      const pixel = (shot,x,y) => {
+        const offset = (Math.floor(y)*shot.width+Math.floor(x))*4;
+        return [...shot.pixels.subarray(offset,offset+3),1];
+      };
+      const source = await sourcePaint(read, 'Kotlin header authored paint');
+      const original = await capture();
+      const [x,y] = source.wordmark.rect;
+      const [menuX,menuY,,menuHeight] = source.menu.rect;
+      const navY = menuY + menuHeight / 2;
+      const emblem = pixel(original,x+5,y+10);
+      assert.deepEqual(source.wordmark.rect.slice(2), [174,48]);
+      assert.deepEqual(pixel(original,x+70,y+12), [0,0,0,1]);
+      assert.equal(source.menu.main.fill, 'rgb(255, 255, 255)');
+      assert.equal(source.menu.before.fill, source.menu.main.fill);
+      assert.equal(source.menu.after.fill, source.menu.main.fill);
+      assert.equal(source.menu.before.box[0], '9999px');
+      assert.equal(source.menu.after.box[0], '9999px');
+      assert.equal(source.menu.before.box[6], 'border-box');
+      assert.equal(source.menu.after.box[6], 'border-box');
+      assert.equal(source.different.after.box[0], '10023px');
+      assert.equal(source.warning.before.font, 'icomoon');
+      assert.equal(source.warning.before.ink, 'rgb(25, 25, 28)');
+      const repaired = f => f.wordmark.main.content.startsWith('url("data:image/svg+xml,') &&
+        f.menu.before.fill === f.menu.main.fill && f.menu.after.fill === f.menu.main.fill &&
+        f.menu.main.fill !== source.menu.main.fill && f.warning.before.ink !== source.warning.before.ink;
+      for (const theme of ['chromium','soft','contrast']) for (const level of ['off','maximum']) {
+        await browser.rule(url, theme, level);
+        const f = await settled(read, repaired, theme + ' Kotlin header and warning');
+        for (const id of Object.keys(source)) assert.deepEqual(f[id].rect,source[id].rect,id+' geometry');
+        for (const pseudo of ['before','after']) {
+          assert.deepEqual(f.menu[pseudo].box,source.menu[pseudo].box,'gutter geometry');
+          assert.equal(f.different[pseudo].fill,source.different[pseudo].fill,'authored decorative layer');
+        }
+        assert.equal(f.wordmark.src,source.wordmark.src);
+        assert.equal(f.wordmark.alt,source.wordmark.alt);
+        assert.equal(f.unlinked.main.content,source.unlinked.main.content);
+        assert.equal(f['dark-wordmark'].main.content,source['dark-wordmark'].main.content);
+        assert.equal(f.ordinary.before.ink,source.ordinary.before.ink);
+        assert.deepEqual(f.warning.before.box,source.warning.before.box);
+        assert.equal(f.warning.before.content,source.warning.before.content);
+        assert.equal(f.warning.before.font,source.warning.before.font);
+        const shot = await capture();
+        const navFill = pixel(shot, menuX+40,navY);
+        assert.deepEqual(pixel(shot,8,navY),navFill,'left gutter pixels');
+        assert.deepEqual(pixel(shot,viewport.width-8,navY),navFill,'right gutter pixels');
+        assert.deepEqual(pixel(shot,x+5,y+10),emblem,'gradient emblem pixel');
+        assert.ok(contrast(pixel(shot,x+70,y+12),pixel(shot,x+56,y+12))>=4.5,'wordmark letter contrast');
+        const [warningX,warningY] = f.warning.rect;
+        const backing = pixel(shot,warningX+8,warningY+24);
+        let visibleInk = 0;
+        for (let dy=14;dy<38;dy++) for (let dx=18;dx<36;dx++) {
+          if (contrast(pixel(shot,warningX+dx,warningY+dy),backing)>=4.5) visibleInk++;
+        }
+        assert.ok(visibleInk >= 8,'warning glyph pixels must contrast with the composited backing');
+        await page.evaluate("document.querySelector('#menu a').focus(); document.documentElement.classList.add('resample')");
+        await settled(read, facts => repaired(facts) && facts.warning.rect[3] !== source.warning.rect[3] &&
+          facts.menu.before.box[0] === '0px' && facts.menu.after.box[0] === '0px' &&
+          facts.menu.before.box[6] === 'content-box' && facts.menu.after.box[6] === 'content-box',
+          theme + ' focused navigation and resampled warning').catch(async error => {
+          const state = await read();
+          throw Error(error.message + ' ' + JSON.stringify({
+            logoReplaced:state.wordmark.main.content.startsWith('url'),
+            menu:[state.menu.main.fill,state.menu.before.fill,state.menu.after.fill],
+            warning:[state.warning.before.ink,state.warning.rect[3],source.warning.rect[3]]
+          }));
+        });
+        await page.evaluate("document.activeElement.blur(); document.documentElement.classList.remove('resample')");
+        await settled(read, facts => repaired(facts) && facts.warning.rect[3] === source.warning.rect[3] &&
+          facts.menu.before.box[0] === '9999px' && facts.menu.after.box[0] === '9999px', 'restored fixture geometry');
+        results.push({case:'kotlin-blog-header',theme,level,passed:true});
+      }
+      await browser.rule(url, 'source');
+      await settled(read, facts => JSON.stringify(facts)===JSON.stringify(source), 'Kotlin authored paint restored');
+    } finally {
+      await page.send('Emulation.setDeviceMetricsOverride', {...viewport,width:1000});
+    }
+  });
   await runCase('embedded-vector-caption', async () => {
     const url=server.base+'/fixtures/diagnostics/embedded-svg-wordmark.html';await browser.rule(url,'source');await page.send('Page.navigate',{url});await until(()=>page.evaluate("document.documentElement.dataset.fixtureReady==='yes'"),'embedded vector caption source');
     const read=()=>page.evaluate("(()=>({body:getComputedStyle(document.body).backgroundColor,items:Object.fromEntries([...document.querySelectorAll('[data-audit-id]')].map(e=>{const s=getComputedStyle(e);return[e.dataset.auditId,{image:s.backgroundImage,display:s.display,bg:s.backgroundColor,opacity:s.opacity,parentOpacity:getComputedStyle(e.parentElement).opacity,box:[e.clientWidth,e.clientHeight],size:s.backgroundSize,position:s.backgroundPosition}]}))}))()");const source=await read();

@@ -1,5 +1,21 @@
 [
   {
+    "file": "kotlin-blog-wordmark.svg",
+    "url": "https://blog.jetbrains.com/wp-content/uploads/2019/01/Kotlin-5.svg",
+    "bytes": 2657,
+    "sha256": "139be236324d959d7a9ceefac872864542c9f7367c590d56b5b59bb6bbe37649",
+    "provenance": "Original external Kotlin Blog header wordmark. The black lettering and gradient emblem are separate SVG paths.",
+    "retrieved": "2026-12-07"
+  },
+  {
+    "file": "jetbrains-blog-icomoon.ttf",
+    "url": "https://blog.jetbrains.com/wp-content/themes/jetbrains/assets/dist/dca5a3708b9037c204b3ea6e231659cc.ttf",
+    "bytes": 9540,
+    "sha256": "e5a223d642881149c6e458dbf34b3797eebc614b308305272a9210b038351a41",
+    "provenance": "Original JetBrains Blog icon font listed first among supported formats by icomoon_font.min.css. The warning glyph is U+E91F.",
+    "retrieved": "2026-12-07"
+  },
+  {
     "file": "mail-overflow.png",
     "url": "https://ssl.gstatic.com/ui/v1/icons/mail/gm3/2x/more_vert_baseline_nv700_20dp.png",
     "bytes": 159,

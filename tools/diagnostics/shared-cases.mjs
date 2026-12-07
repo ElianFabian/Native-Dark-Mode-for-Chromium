@@ -1,5 +1,6 @@
 // Atomic execution units preserve their original order, variants and in-fixture controls.
 export const sharedCaseUnits = [
+  { id: 'kotlin-blog-header', groups: ['icons', 'images', 'surfaces'], includes: ['kotlin-blog-header'] },
   {
     "id": "embedded-vector-caption",
     "groups": [

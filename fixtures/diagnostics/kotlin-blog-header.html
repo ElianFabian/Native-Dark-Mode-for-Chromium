@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Generated navigation fills, external wordmark and warning font</title>
+<style>
+@font-face {
+  font-family: "icomoon";
+  src: url("site-assets/jetbrains-blog-icomoon.ttf") format("truetype");
+  font-display: swap;
+}
+html { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: inherit; }
+body { margin: 0; background: #fff; color: #19191c; font: 16px/1.5 sans-serif; overflow-x: hidden; }
+.top-page { position: relative; min-height: 199px; box-sizing: border-box; padding: 30px 0 90px; }
+.container { max-width: 1534px; padding: 0 32px; margin: auto; box-sizing: border-box; }
+.top-page__row { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.top-page__head { position: relative; z-index: 15; width: 50%; }
+.top-page__hold a { display: inline-block; vertical-align: top; margin-bottom: 16px; }
+.top-page__hold img { max-width: 100%; }
+.hidden-heading { position: absolute; left: -9999px; }
+.top-page__hold p { margin: 0; }
+.menu {
+  position: absolute; bottom: 0; left: 32px; right: 32px; display: flex;
+  justify-content: space-between; align-items: flex-end; padding: 24px 0 0;
+  background: #fff; z-index: 9; max-width: 1470px; margin: auto;
+  transform: translateY(0); transition: transform .15s ease-in-out;
+}
+@media (min-width: 1501px) { .menu { width: 100%; left: auto; right: auto; } }
+@media (min-width: 1024px) {
+  .menu::before { content: ""; position: absolute; inset: 0 auto 0 0; background: #fff; padding-left: 9999px; margin-left: -9999px; }
+  .menu::after { content: ""; position: absolute; inset: 0 0 0 auto; background: #fff; padding-right: 9999px; margin-right: -9999px; pointer-events: none; }
+}
+.menu__border { position: absolute; inset: auto 0 0; height: 1px; background: rgba(39,40,44,.15); }
+.menu__wrapper { display: flex; justify-content: space-between; width: 100%; }
+.menu__nav { overflow-x: auto; white-space: nowrap; flex: 1 0 0; }
+.menu__nav ul { display: inline-block; margin: 0 -14px; padding: 0; }
+.menu__nav li { display: inline-block; padding: 0 14px; }
+.menu__nav a { display: block; padding: 0 0 8px; color: rgba(25,25,28,.7); }
+article { width: min(724px, 85%); margin: 40px auto; }
+.alert { position: relative; max-width: 724px; box-sizing: border-box; padding: 16px 48px 16px 44px;
+  background: rgba(243,192,51,.2); border-radius: 8px; color: rgba(25,25,28,.7); margin: 0 0 16px; }
+.alert::before { content: "\e91f"; position: absolute; top: 14px; left: 18px; font: 16px/1.5 icomoon; color: #19191c; }
+.alert p { margin: 0; }
+.plain::before { content: "A"; font-family: sans-serif; }
+.dark-source { position: relative; background: #17171a; }
+.menu.different { position: relative; inset: auto; width: 50%; }
+.menu.different::before { background: #eecc55; }
+.menu.different::after { width: 10023px; }
+html.resample .alert { padding-top: 17px; }
+html.resample #menu::before, html.resample #menu::after { box-sizing: content-box; }
+</style>
+<main>
+  <div class="top-page">
+    <div class="container">
+      <div class="top-page__row"><div class="top-page__head"><div class="top-page__hold">
+        <a href="./"><img id="wordmark" src="site-assets/kotlin-blog-wordmark.svg" alt="Kotlin logo"><h2 class="hidden-heading">Kotlin</h2></a>
+        <p>Language blog</p>
+      </div></div></div>
+      <div class="menu" id="menu"><span class="menu__border"></span><div class="menu__wrapper">
+        <nav class="menu__nav"><ul><li><a href="./">All</a></li><li><a href="./">News</a></li></ul></nav>
+      </div></div>
+    </div>
+  </div>
+  <article>
+    <div class="alert" id="warning"><p><strong>Warning:</strong> Preview feature.</p></div>
+    <div class="alert plain" id="ordinary"><p>Decorative lettering control.</p></div>
+    <img id="unlinked" src="site-assets/kotlin-blog-wordmark.svg" alt="Example artwork">
+    <aside class="dark-source"><a href="./"><img id="dark-wordmark" src="site-assets/kotlin-blog-wordmark.svg" alt="Kotlin logo"><h2 class="hidden-heading">Kotlin</h2></a></aside>
+  </article>
+  <div class="menu different" id="different"><span class="menu__border"></span><div class="menu__wrapper">
+    <nav class="menu__nav"><ul><li><a href="./">Different fill and nonempty box controls</a></li></ul></nav>
+  </div></div>
+</main>
+<script>
+Promise.all([document.fonts.load('16px icomoon', '\ue91f'), ...[...document.images].map(image => image.decode())])
+  .then(() => { document.documentElement.dataset.fixtureReady = 'yes'; });
+</script>
+</html>

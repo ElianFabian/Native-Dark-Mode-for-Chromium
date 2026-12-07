@@ -107,6 +107,23 @@
     'borderImageSource', 'borderTopLeftRadius', 'boxShadow', 'outlineStyle', 'outlineWidth', 'outlineColor',
     'transform', 'filter', 'maskImage', 'opacity', 'display', 'position', 'top', 'left', 'width', 'height',
     'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'];
+  function hasEmptyLayerContentWidth(layer) {
+    if (layer.width === '0px') return true;
+    if (layer.boxSizing !== 'border-box') return false;
+    const inlineEdges = parseFloat(layer.paddingLeft) + parseFloat(layer.paddingRight) +
+      parseFloat(layer.borderLeftWidth) + parseFloat(layer.borderRightWidth);
+    return Math.abs(parseFloat(layer.width) - inlineEdges) <= 1 / 32;
+  }
+
+  function positionedLayerSignature(layer) {
+    if (layer.position !== 'absolute') return [];
+    if (layer.content === '""' && layer.top === '0px' && layer.bottom === '0px' && hasEmptyLayerContentWidth(layer)) {
+      return [layer.right, layer.bottom, layer.marginLeft, layer.marginRight];
+    }
+    if (/^"[\uE000-\uF8FF]"$/.test(layer.content)) return [layer.fontFamily, layer.fontSize, layer.webkitTextFillColor];
+    return [];
+  }
+
   function sampleSignature(element, style, backdrops) {
     const rect = element.getBoundingClientRect();
     const before = getComputedStyle(element, '::before'), after = getComputedStyle(element, '::after');
@@ -134,6 +151,7 @@
       image ? image.currentSrc + '|' + image.complete + '|' + image.naturalWidth : '',
       labelImage ? labelImage.isConnected + '|' + labelImage.currentSrc + '|' + labelImage.complete + '|' + labelImage.naturalWidth : '',
       card ? card.getElementsByTagName('img').length + '|' + (card.querySelector('img')?.currentSrc ?? '') : '',
+      ...(style.position !== 'static' && element.childElementCount ? [...positionedLayerSignature(before), ...positionedLayerSignature(after)] : []),
       ...[before, after].flatMap(pseudo => ['none', 'normal'].includes(pseudo.content) ?
         [pseudo.content] : generatedSignatureProperties.map(property => pseudo[property]))
     ].join('\u0001');
@@ -1941,6 +1959,56 @@
     return repair ? `color: ${rgba(repair)} !important; -webkit-text-fill-color: ${rgba(repair)} !important;` : '';
   }
 
+  async function recolorWordmarkSvg(text,data,backdrop) {
+    if(data.length>32768||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text)||!isStaticSvgArtwork(data))return;
+    const svg=new DOMParser().parseFromString(text,'image/svg+xml').documentElement,nodes=[svg,...svg.querySelectorAll('*')];
+    if ([...svg.attributes].some(attribute =>
+      /^(?:on|href$|style$)/i.test(attribute.localName) ||
+      (/url\s*\(/i.test(attribute.value) && !/^url\(#[\w:.-]+\)$/.test(attribute.value)))) return;
+    const width=Number(svg.getAttribute('width')),height=Number(svg.getAttribute('height'));
+    if(!(width>0&&width<=320&&height>0&&height<=48)||nodes.length>128||nodes.some(n=>
+      !/^(svg|g|path|circle|ellipse|line|polygon|polyline|rect|defs|linearGradient|radialGradient|stop|title|desc)$/.test(n.localName)))return;
+    const shapes=[...svg.querySelectorAll('path,circle,ellipse,line,polygon,polyline,rect')],candidates=[];
+    for(const [index,shape]of shapes.entries()){
+      if(shape.closest('defs')||shape.localName==='rect')continue;
+      for(const property of ['fill','stroke']){
+        const value=shape.getAttribute(property);
+        if(!value||!(/^(?:#[\da-f]{3,8}|rgba?\([^)]+\)|black|white|gray)$/i.test(value)))continue;
+        const ink=gradientColor(value,true);
+        if(!ink||Math.max(...ink.slice(0,3))-Math.min(...ink.slice(0,3))>24)continue;
+        const repaired=contrastingGlyphInk(ink,backdrop,7,true);
+        if(repaired)candidates.push({index,property,ink:rgba(repaired)});
+      }
+    }
+    if(!candidates.length)return;
+    const without=svg.cloneNode(true),mask=svg.cloneNode(true);
+    const withoutShapes=[...without.querySelectorAll('path,circle,ellipse,line,polygon,polyline,rect')];
+    const maskShapes=[...mask.querySelectorAll('path,circle,ellipse,line,polygon,polyline,rect')];
+    for(const shape of maskShapes)if(!shape.closest('defs')){shape.setAttribute('fill','none');shape.setAttribute('stroke','none');}
+    for(const candidate of candidates){withoutShapes[candidate.index].setAttribute(candidate.property,'none');maskShapes[candidate.index].setAttribute(candidate.property,'white');}
+    const pixels=async image=>{
+      const probe=new Image();probe.src=`data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(image))}`;
+      let timer;
+      try{
+        await Promise.race([probe.decode(),new Promise((_,reject)=>{timer=setTimeout(reject,2000)})]);
+        const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+        const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(probe,0,0,width,height);
+        return context.getImageData(0,0,width,height).data;
+      }finally{clearTimeout(timer)}
+    };
+    const [below,ink]=await Promise.all([pixels(without),pixels(mask)]);
+    let coverage=0;
+    for(let n=3;n<ink.length;n+=4){
+      coverage+=ink[n]/255;
+      // Removing the neutral foreground must expose transparency. A
+      // pupil/letter over another painted shape is not canvas-backed ink.
+      if(ink[n]>=32&&below[n]>8)return;
+    }
+    if(coverage<8||coverage>width*height*.75)return;
+    for(const candidate of candidates)shapes[candidate.index].setAttribute(candidate.property,candidate.ink);
+    return `url("data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}")`;
+  }
+
   function embeddedControlWordmarkPaint(element, getBackdrop) {
     if(!element.matches('div,span')||element.childElementCount||element.textContent.trim()||
         element.clientWidth<48||element.clientWidth>320||element.clientHeight<8||element.clientHeight>48||
@@ -1965,51 +2033,8 @@
       if(compactBackgroundPending>=8){if(compactBackgroundWaiters.size<128)compactBackgroundWaiters.add(element);return '';}
       entry={done:false,image:null,users:new Set()};compactBackgrounds.set(key,entry);compactBackgroundPending++;
       void compactBackgroundTask(async()=>{
-        const text=decodeURIComponent(match[1].replace(/\\(["\\])/g,'$1')),data=new TextEncoder().encode(text);
-        if(data.length>32768||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text)||!isStaticSvgArtwork(data))return;
-        const svg=new DOMParser().parseFromString(text,'image/svg+xml').documentElement,nodes=[svg,...svg.querySelectorAll('*')];
-        const width=Number(svg.getAttribute('width')),height=Number(svg.getAttribute('height'));
-        if(!(width>0&&width<=320&&height>0&&height<=48)||nodes.length>128||nodes.some(n=>
-          !/^(svg|g|path|circle|ellipse|line|polygon|polyline|rect|defs|linearGradient|radialGradient|stop|title|desc)$/.test(n.localName)))return;
-        const shapes=[...svg.querySelectorAll('path,circle,ellipse,line,polygon,polyline,rect')],candidates=[];
-        for(const [index,shape]of shapes.entries()){
-          if(shape.closest('defs')||shape.localName==='rect')continue;
-          for(const property of ['fill','stroke']){
-            const value=shape.getAttribute(property);
-            if(!value||!(/^(?:#[\da-f]{3,8}|rgba?\([^)]+\)|black|white|gray)$/i.test(value)))continue;
-            const ink=gradientColor(value,true);
-            if(!ink||Math.max(...ink.slice(0,3))-Math.min(...ink.slice(0,3))>24)continue;
-            const repaired=contrastingGlyphInk(ink,backdrop,7,true);
-            if(repaired)candidates.push({index,property,ink:rgba(repaired)});
-          }
-        }
-        if(!candidates.length)return;
-        const without=svg.cloneNode(true),mask=svg.cloneNode(true);
-        const withoutShapes=[...without.querySelectorAll('path,circle,ellipse,line,polygon,polyline,rect')];
-        const maskShapes=[...mask.querySelectorAll('path,circle,ellipse,line,polygon,polyline,rect')];
-        for(const shape of maskShapes)if(!shape.closest('defs')){shape.setAttribute('fill','none');shape.setAttribute('stroke','none');}
-        for(const candidate of candidates){withoutShapes[candidate.index].setAttribute(candidate.property,'none');maskShapes[candidate.index].setAttribute(candidate.property,'white');}
-        const pixels=async image=>{
-          const probe=new Image();probe.src=`data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(image))}`;
-          let timer;
-          try{
-            await Promise.race([probe.decode(),new Promise((_,reject)=>{timer=setTimeout(reject,2000)})]);
-            const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-            const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(probe,0,0,width,height);
-            return context.getImageData(0,0,width,height).data;
-          }finally{clearTimeout(timer)}
-        };
-        const [below,ink]=await Promise.all([pixels(without),pixels(mask)]);
-        let coverage=0;
-        for(let n=3;n<ink.length;n+=4){
-          coverage+=ink[n]/255;
-          // Removing the neutral foreground must expose transparency. A
-          // pupil/letter over another painted shape is not canvas-backed ink.
-          if(ink[n]>=32&&below[n]>8)return;
-        }
-        if(coverage<8||coverage>width*height*.75)return;
-        for(const candidate of candidates)shapes[candidate.index].setAttribute(candidate.property,candidate.ink);
-        entry.image=`url("data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}")`;
+        const text=decodeURIComponent(match[1].replace(/\\(["\\])/g,'$1'));
+        entry.image=await recolorWordmarkSvg(text,new TextEncoder().encode(text),backdrop);
       }).catch(()=>{}).finally(()=>{
         entry.done=true;for(const user of entry.users)if(preset&&user.isConnected)scheduleDirtySurface(user);entry.users.clear();finishCompactBackground();
       });
@@ -2191,6 +2216,20 @@
     const paint = [];
     for (const pseudo of ['::before', '::after']) {
       const layer = getComputedStyle(element, pseudo);
+      if (layer.content === '""' && layer.position === 'absolute' &&
+          layer.top === '0px' && layer.bottom === '0px' && layer.backgroundColor === style.backgroundColor &&
+          layer.backgroundImage === 'none' && style.backgroundImage === 'none' && layer.maskImage === 'none' &&
+          layer.filter === 'none' && layer.opacity === '1' &&
+          ['Left', 'Right'].some(side => {
+            const padding = parseFloat(layer[`padding${side}`]);
+            return padding >= 96 && padding === -parseFloat(layer[`margin${side}`]) && layer[side.toLowerCase()] === '0px';
+          }) && hasEmptyLayerContentWidth(layer) && chromiumSrgb(layer.backgroundColor)?.[3] === 1 &&
+          (element.matches('nav,[role="navigation"]') || element.querySelector('nav,[role="navigation"]'))) {
+        // Negative margins extend the navigation's matching solid paint beyond
+        // its layout box. Let those gutters follow the repaired host fill.
+        paint.push([pseudo, 'background-color: inherit !important;']);
+        continue;
+      }
       if (layer.content !== '""' || layer.position !== 'absolute' || !(Number(layer.zIndex) < 0) ||
           parseFloat(layer.width) < 96 || parseFloat(layer.height) < 48 ||
           layer.backgroundImage !== 'none' || layer.maskImage !== 'none') continue;
@@ -3525,6 +3564,48 @@
     const backdrop = getBackdrop(element);
     return backdrop && luminance(backdrop) <= .18
       ? `content: url(${JSON.stringify(url.href)}) / ${JSON.stringify(element.alt.replace(/\s+/g, ' '))} !important;` : '';
+  }
+
+  function linkedSvgWordmarkPaint(image, style, getBackdrop) {
+    if (!(image instanceof HTMLImageElement) || !image.alt.trim() || !image.complete ||
+        image.naturalWidth < 96 || image.naturalWidth > 320 || image.naturalHeight < 16 || image.naturalHeight > 48 ||
+        image.naturalWidth < image.naturalHeight * 2 || style.filter !== 'none' || style.opacity !== '1' ||
+        style.mixBlendMode !== 'normal' || style.maskImage !== 'none' || style.backgroundImage !== 'none' ||
+        chromiumSrgb(style.backgroundColor)?.[3] !== 0 || image.style.getPropertyPriority('content') === 'important') return '';
+    const link = image.parentElement;
+    const heading = image.nextElementSibling;
+    if (!link?.matches('a[href]') || link.firstElementChild !== image || link.childElementCount !== 2 ||
+        !heading?.matches('h1,h2,h3,h4,h5,h6') || !heading.textContent.trim() ||
+        Array.prototype.some.call(link.childNodes, textNode) || link.closest(':disabled,[aria-disabled="true"]')) return '';
+    const destination = new URL(link.href);
+    const source = new URL(image.currentSrc, location.href);
+    const section = destination.pathname.replace(/\/$/, '') + '/';
+    if (source.origin !== location.origin || !/^https?:$/.test(source.protocol) ||
+        destination.origin !== location.origin || !location.pathname.startsWith(section)) return '';
+    const headingBox = heading.getBoundingClientRect();
+    if (headingBox.width && headingBox.height && headingBox.right > 0) return '';
+    const backdrop = getBackdrop(image);
+    if (!backdrop || luminance(backdrop) >= .18) return '';
+    let original = authoredSolidBackdrop(link);
+    if (palettes[preset] && (!original || luminance(original) < .75)) {
+      // The palette paints the document canvas even when the image and link
+      // markers are removed. A later local sample may see that themed canvas.
+      const disabled = sheet.disabled;
+      try {
+        sheet.disabled = true;
+        original = authoredSolidBackdrop(link);
+      } finally {
+        sheet.disabled = disabled;
+      }
+    }
+    if (!original || luminance(original) < .75) return '';
+    const key = JSON.stringify(['linked-svg-wordmark', source.href, backdrop]);
+    const paint = cachedBackgroundSample(image, key, async () => {
+      const resource = await readImageResource(source.href, 'same-origin', 32768);
+      if (resource?.type !== 'image/svg+xml') return '';
+      return recolorWordmarkSvg(new TextDecoder().decode(resource.data), resource.data, backdrop);
+    });
+    return paint ? `content: ${paint} / ${JSON.stringify(image.alt.replace(/\s+/g, ' '))} !important;` : '';
   }
 
   function artworkBackingForImage(image, original, darkened, allowTint = false, minimumWidth = 96) {
@@ -5114,7 +5195,7 @@
     const intenseTile = intenseRepeatingBackdrop(element, style);
     const artworkContent = buttonGlyph || (intenseTile ? `background-color: ${rgba(intensePatternBackdrop)} !important; background-blend-mode: multiply !important;` : '') ||
       paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdropFor) || directWordmarkPaint(element, style, backdropFor) ||
-      darkPictureLogoPaint(element, backdropFor) ||
+      darkPictureLogoPaint(element, backdropFor) || linkedSvgWordmarkPaint(element, style, backdropFor) ||
       (artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdropFor));
     if (element === document.documentElement && window === window.top && background?.[3] === 0 && style.backgroundImage === 'none') {
       const body = document.body && getComputedStyle(document.body);
@@ -5277,6 +5358,7 @@
     }
     pseudoStyles.push(...placeholderPaint(element, backdropFor));
     pseudoStyles.push(...fontGlyphPaint(element, backdropFor));
+    pseudoStyles.push(...calloutFontGlyphPaint(element, style, backdropFor));
     const actionInk = solidActionInk(element, style, surface ?? background);
     if (actionInk) pseudoStyles.push(['', actionInk]);
     if (element.localName === 'button' && element.hasAttribute('aria-expanded')) {
@@ -5975,6 +6057,27 @@
       paints.push([pseudo, `color: ${rgba(ink)} !important; -webkit-text-fill-color: ${rgba(ink)} !important;`]);
     }
     return paints;
+  }
+
+  function calloutFontGlyphPaint(element, style, getBackdrop) {
+    if (style.position !== 'relative' || element.childElementCount !== 1 ||
+        element.firstElementChild.localName !== 'p' || element.closest(interactive) ||
+        style.backgroundImage !== 'none' || style.opacity !== '1' || style.filter !== 'none') return [];
+    const fill = chromiumSrgb(authoredBackdropStyle(element).backgroundColor);
+    if (!fill?.[3] || Math.max(...fill.slice(0, 3)) - Math.min(...fill.slice(0, 3)) < 45) return [];
+    const layer = getComputedStyle(element, '::before');
+    if (layer.position !== 'absolute' || !/^"[\uE000-\uF8FF]"$/.test(layer.content) ||
+        layer.fontFamily === style.fontFamily || !(parseFloat(layer.fontSize) <= 32) ||
+        !(parseFloat(layer.width) > 0 && parseFloat(layer.width) <= 32) ||
+        !(parseFloat(layer.left) >= 0 && parseFloat(layer.left) + parseFloat(layer.width) <= parseFloat(style.paddingLeft)) ||
+        layer.backgroundImage !== 'none' || chromiumSrgb(layer.backgroundColor)?.[3] !== 0 ||
+        layer.filter !== 'none' || layer.opacity !== '1') return [];
+    const ink = chromiumSrgb(layer.webkitTextFillColor);
+    const backdrop = getBackdrop(element);
+    if (ink?.[3] !== 1 || Math.max(...ink.slice(0, 3)) - Math.min(...ink.slice(0, 3)) > 24 ||
+        !backdrop || luminance(backdrop) >= .18) return [];
+    const repaired = contrastingGlyphInk(ink, backdrop, 4.5, true);
+    return repaired ? [['::before', `color: ${rgba(repaired)} !important; -webkit-text-fill-color: ${rgba(repaired)} !important;`]] : [];
   }
 
   function solidActionInk(element, style, backing) {
@@ -6807,6 +6910,7 @@
       if(glyphText)pseudoStyles.push(['',glyphText]);
       pseudoStyles.push(...placeholderPaint(element, backdrop, minimum));
       pseudoStyles.push(...fontGlyphPaint(element, backdrop));
+      pseudoStyles.push(...calloutFontGlyphPaint(element, style, backdrop));
       if (element.localName === 'button' && element.hasAttribute('aria-expanded')) {
         pseudoStyles.push(...broadAccentMenuButtonPaint(element, style, chromiumSrgb(style.backgroundColor)));
       }
@@ -6849,7 +6953,7 @@
         compactBackgroundFilter(element, style, iconOutside());
       const artworkContent = buttonGlyph || paleRepeatingPageBackdrop(element, style) || wordmarkSpritePaint(element, style, backdrop) ||
         directWordmarkPaint(element, style, backdrop) ||
-        darkPictureLogoPaint(element, backdrop) ||
+        darkPictureLogoPaint(element, backdrop) || linkedSvgWordmarkPaint(element, style, backdrop) ||
         (artworkContrast.get(element)?.svgPaint ?? smallLabeledSvgPaint(element, style, backdrop));
       const expander = !icon && expanderPaint(element, style, backdrop);
       if (filter || artworkContent || expander || pseudoStyles.length) {
